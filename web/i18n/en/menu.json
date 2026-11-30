@@ -1,4 +1,7 @@
 {
   "menu.aria": "Menu",
-  "menu.title": "Menu"
+  "menu.title": "Menu",
+  "menu.top": "Back to top",
+  "menu.open": "Open menu",
+  "menu.close": "Close menu"
 }

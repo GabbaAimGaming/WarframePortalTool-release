@@ -263,7 +263,7 @@ summary { cursor: pointer; color: var(--mute); font-size: 13px; }
     <div class="grid">
       <div class="panel">
         <h3 data-i18n="sim.g.head">Riven の効果</h3>
-        <div class="drop" id="g-drop">
+        <div class="drop" id="g-drop" data-feature="ocr">
           <div class="row"><button class="btn ghost small" id="g-pick" type="button" data-i18n="sim.g.pick">画像を選ぶ</button>
             <input type="file" id="g-file" accept="image/png,image/jpeg" hidden></div>
           <div class="note" style="margin:0" data-i18n="sim.g.paste">ゲームの MOD 画面・ロール直後の画面のスクリーンショットを選ぶか、貼り付け(Ctrl+V)・ドロップしてください。</div>
@@ -831,7 +831,7 @@ function renderGrade(r) {
 }
 /* 画像の読み取り: 結果を入力欄に入れて計算する(違っていたら利用者が直す) */
 async function scanGrade(file) {
-  if (!file) return;
+  if (!file || !hasFeature("ocr")) return;  // その版に文字認識が無い(貼り付け・ドロップも読まない)
   const btn = $("#g-pick"); btn.disabled = true;
   gScan = { busy: true }; renderGradeStatus();
   try {
@@ -912,7 +912,7 @@ function fillWeaponsKeep() {
 window.wfSetLang = code => { if (!I18N[code] || code === lang) return; lang = code; applySimText(); };
 
 /* ---------- 起動 ---------- */
-lang = initialLang(); document.documentElement.lang = lang; applyText(document);
+lang = initialLang(); document.documentElement.lang = lang; applyText(document); applyFeatures(document);
 showTab(store.get("tab", "frame"));
 loadMeta().catch(e => { $("#data-info").innerHTML = `<span class="err" style="margin:0">${esc(e.message)}</span>`; });
 /* ポータル側から「データ更新」の後などに読み直せるようにする */

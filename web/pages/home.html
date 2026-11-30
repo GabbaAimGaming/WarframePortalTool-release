@@ -6,13 +6,38 @@
       <section id="view-home" hidden>
         <h2 data-i18n="page.home">トップ</h2>
         <p class="lead" data-i18n="home.lead">見たいページへ、ここから移動できます。</p>
+        <!-- ホーム画面に追加してね(タブレット版だけ = UI_FEATURES の install_hint。ホーム画面から開いたとき・閉じたあとは出さない) -->
+        <div class="install-hint" id="home-install" data-feature="install_hint" hidden>
+          <p data-i18n="install.hint">ホーム画面に追加すると、ブラウザにデータを消されにくくなります。念のため、データ更新のページから利用者データを書き出しておくと安心です。</p>
+          <button class="btn ghost small" id="home-install-close" type="button" data-i18n="install.close">閉じる</button>
+        </div>
         <div class="cards" id="home-cards"></div>
+        <!-- 隠しページのクリッカーの入口(左下。PC 版だけ = UI_FEATURES の clicker。menu.html の HIDDEN_PAGES) -->
+        <button type="button" class="home-secret" id="home-secret" data-go="clicker" data-feature="clicker" data-i18n-aria="clicker.open" aria-label="設計図"><span class="bp-icon" aria-hidden="true"></span></button>
       </section>
 <!-- PART:script -->
 /* ---------- トップ ---------- */
+/* ホーム画面に追加してね: ホーム画面から開いている(standalone)・閉じた(wf-install-hint-off)なら出さない */
+function installHintShown() {
+  if (!hasFeature("install_hint") || pref.flag("wf-install-hint-off")) return false;
+  try { return !(top.matchMedia("(display-mode: standalone)").matches || top.navigator.standalone); } catch (e) { return true; }
+}
+$("#home-install-close").addEventListener("click", () => { pref.setFlag("wf-install-hint-off", true); $("#home-install").hidden = true; });
 function renderHome() {
   applyViewText("home");
+  $("#home-install").hidden = !installHintShown();
   $("#home-cards").innerHTML = menuSections().map(s => `<div class="card"><header><b>${esc(s.label)}</b></header>${
     s.items.map(v => `<button type="button" class="go" data-go="${esc(v)}"><b>${esc(t("page." + v))}${betaTag(v) ? " " + betaTag(v) : ""}</b><span>${esc(t("page." + v + ".sub"))}</span></button>`).join("")}</div>`).join("");
 }
 loaders.home = relabel.home = renderHome;
+<!-- PART:style -->
+<style>
+/* ホーム画面に追加してね(タブレット版だけ) */
+.install-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 16px; padding: 10px 12px;
+  border: 1px solid var(--accent); border-radius: 8px; background: var(--accent-bg); }
+.install-hint[hidden] { display: none; }  /* 上の display: flex が hidden を打ち消すので戻す */
+.install-hint p { margin: 0; flex: 1 1 240px; }
+/* 隠しページの入口: カードの下の左端に、目立たない小さなアイコン(近づけたときだけはっきりさせる) */
+.home-secret { display: block; margin: 18px 0 0; padding: 4px; font-size: 22px; line-height: 1; background: transparent; border: 0; cursor: pointer; opacity: .35; }
+.home-secret:hover, .home-secret:focus-visible { opacity: 1; }
+</style>

@@ -18,9 +18,13 @@
 <div class="app">
   <header>
     <div class="brand">
+      <!-- 狭い画面だけ: メニューの引き出しを開け閉めする(web/menu.html の setupNavDrawer。広い画面では隠す) -->
+      <button class="nav-toggle" type="button" id="nav-toggle" aria-expanded="false" aria-controls="nav-drawer" data-i18n-aria="menu.open" data-i18n-title="menu.open">☰</button>
       <span class="logo" role="img" aria-label="Warframe Portal"></span>
       <div><h1>Warframe Portal</h1></div>
       <small class="ver" id="app-ver"></small>
+      <!-- 表示画面の先頭へ戻る(スクロールしたときだけ出す。setupToTop) -->
+      <button class="to-top" type="button" id="to-top" data-i18n-aria="menu.top" data-i18n-title="menu.top">▲</button>
     </div>
     <div class="spacer"></div>
     <!-- β版の機能を使うかどうか(web/menu.html の renderBetaSwitch・setBeta。説明は title に出す) -->
@@ -30,12 +34,19 @@
     <span class="pill" id="status-pill" aria-live="polite">データ確認中...</span>
     <!-- ToDo の小窓(中身・動きは web/parts.html の todoFloat。数はデイリー・ウィークリーの未完了の合計) -->
     <button class="pill todo-btn" type="button" id="todo-float-btn" aria-expanded="false" aria-controls="todo-float"><span data-tf-label>ToDo</span> <span class="todo-badge" data-tf-count hidden></span></button>
+    <!-- オフラインの札(ヘッダーの右端・ステータスと同じ赤い札。タブレット版だけ = UI_FEATURES の offline_badge。setupOfflineBadge) -->
+    <span class="pill warn offline-badge" id="offline-badge" data-feature="offline_badge" data-i18n="status.nowoffline" role="status" hidden>[Now Offline]</span>
     <div class="todo-float" id="todo-float" role="dialog" aria-labelledby="todo-float-title" hidden></div>
   </header>
 
   <div class="body">
     <!-- メニューの中身は web/menu.html の MENU(並び)と I18N(表示する文字)から作る -->
-    <nav id="nav" aria-label="メニュー"></nav>
+    <!-- 狭い画面ではメニューを引き出しにしまう(☰ で開く。2026-11-29)。言語・β版の切り替えも狭い画面では nav-tools に移る(web/menu.html の placeNavTools)。
+         広い画面では入れ物は display: contents で、nav がそのまま左の列になる -->
+    <div class="nav-drawer" id="nav-drawer">
+      <div class="nav-tools" id="nav-tools"></div>
+      <nav id="nav" aria-label="メニュー"></nav>
+    </div>
 
     <main>
 <!-- INCLUDE:pages#view -->
@@ -124,6 +135,44 @@ function applyLogo() {
   img.src = "/logo.png";
 }
 
+/* ---------- ヘッダーの高さ・先頭へ戻るボタン ---------- */
+/** ヘッダーの高さを CSS の --head-h に入れる(狭い画面でメニューをヘッダーのすぐ下に張り付けるため。ヘッダーは折り返すと高さが変わる) */
+function trackHeadHeight() {
+  const head = $(".app > header");
+  if (!head) return;
+  const put = () => document.documentElement.style.setProperty("--head-h", head.offsetHeight + "px");
+  put();
+  if (window.ResizeObserver) new ResizeObserver(put).observe(head);
+}
+/* 先頭へ戻るボタンを出すスクロールの量(px) */
+const TO_TOP_SHOW_PX = 200;
+/** 表示画面のスクロールの量(広い画面は main、狭い画面はページ全体がスクロールする) */
+function viewScrollTop() { return Math.max($("main")?.scrollTop || 0, window.scrollY || 0); }
+/** 先頭へ戻るボタン: スクロールしたときだけ出し、押したら scrollView で戻す */
+function setupToTop() {
+  const btn = $("#to-top");
+  if (!btn) return;
+  const sync = () => btn.classList.toggle("shown", viewScrollTop() >= TO_TOP_SHOW_PX);
+  const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  btn.addEventListener("click", () => scrollView({ top: 0, behavior: smooth ? "smooth" : "auto" }));
+  $("main")?.addEventListener("scroll", sync, { passive: true });
+  window.addEventListener("scroll", sync, { passive: true });
+  relabelAlways.toTop = () => applyText(btn.parentNode);
+  relabelAlways.toTop();
+  sync();
+}
+/** オフラインの札: ブラウザがオフラインのあいだだけヘッダーの右端に出す(タブレット版だけ。説明はページ説明の guide.update.offline) */
+function setupOfflineBadge() {
+  const badge = $("#offline-badge");
+  if (!badge || !hasFeature("offline_badge")) return;
+  const sync = () => { badge.hidden = navigator.onLine !== false; };
+  window.addEventListener("online", sync);
+  window.addEventListener("offline", sync);
+  relabelAlways.offlineBadge = () => { badge.textContent = t(badge.dataset.i18n); };  // ヘッダーの直下なので applyText では届かない
+  relabelAlways.offlineBadge();
+  sync();
+}
+
 /* ---------- ステータス ---------- */
 let hasData = false;
 async function refreshStatus() {
@@ -170,10 +219,15 @@ document.addEventListener("click", e => {
 <!-- INCLUDE:pages#script -->
 
 /* ---------- 起動 ---------- */
+applyFeatures(document);  // その版に無い機能の部品を隠す(i18n.html)
+trackHeadHeight();
+setupToTop();
+setupOfflineBadge();
+setupNavDrawer();
 (async () => {
   const s = await refreshStatus();
   let v = pref.get("wf-view", "home");  // 初めて開いたとき(前回のページの記録が無いとき)はトップ
-  if (!views.includes(v)) v = "home";  // 今は無いページの記録(前の版の id など)もトップ
+  if (!views.includes(v) || !pageVisible(v)) v = "home";  // 今は無いページ・その版や今の設定で出さないページ(前の版の id・β版・版ごとの機能)の記録もトップ
   show(s && !s.has_drops ? "update" : v);
 })();
 </script>

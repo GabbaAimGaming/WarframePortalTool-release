@@ -67,7 +67,14 @@ const BETA_PAGES = ["qa"];
 let betaOn = pref.flag("wf-beta");
 const isBeta = id => BETA_PAGES.includes(id);
 const pageExists = id => !!document.getElementById("view-" + id);
-const pageVisible = id => pageExists(id) && (betaOn || !isBeta(id));  // メニューに出すページ
+/* 版ごとに出すページ: ページの id → 要る機能(i18n.html の hasFeature。表は wfp/core/const の UI_FEATURES)。無い版ではメニュー・トップ・
+   ページ説明に出さない。ページの中の部品はマークアップの data-feature */
+const PAGE_FEATURES = { tips: "tips", clicker: "clicker" };
+/* 隠しページ: MENU に載せず、メニュー・トップの一覧・ページ説明に出さないページ(入口はページの中のボタンの data-go だけ)。
+   開けるように views には入れる(その版で出す機能があるときだけ)。2026-11-30 */
+const HIDDEN_PAGES = ["clicker"];
+const pageAllowed = id => !PAGE_FEATURES[id] || hasFeature(PAGE_FEATURES[id]);
+const pageVisible = id => pageExists(id) && pageAllowed(id) && (betaOn || !isBeta(id));  // メニューに出すページ
 const betaTag = id => isBeta(id) ? `<span class="beta-tag">${esc(t("beta.tag"))}</span>` : "";
 const menuGroups = () => MENU.filter(e => e.group).map(e => ({ ...e, items: e.items.filter(pageVisible) })).filter(e => e.items.length);
 const groupOf = view => (menuGroups().find(e => e.items.includes(view)) || {}).group || null;
@@ -120,6 +127,7 @@ function renderMenu() {
     wrap.append(cat, items);
     parts.push(wrap);
   });
+  HIDDEN_PAGES.filter(id => pageExists(id) && pageAllowed(id)).forEach(id => views.push(id));  // ボタンは作らない
   nav.replaceChildren(...parts);
   applyMenuState();
 }
@@ -161,6 +169,49 @@ function setBeta(on) {
 }
 $("#beta-sw")?.addEventListener("change", e => setBeta(e.target.checked));
 
+/* ---------- 狭い画面のメニューの引き出し(2026-11-29 利用者の指定) ---------- */
+/* 狭い画面(web/view.html の @media (max-width: 760px) と同じ幅)では、メニューを ☰ のボタンで開く引き出しにしまう。
+   言語の切り替え・β版の切り替えも引き出しの中(#nav-tools)へ移し、ヘッダーを短くする。広い画面に戻ればヘッダーに戻す */
+const NAV_NARROW_MEDIA = "(max-width: 760px)";
+/* 狭い画面で引き出しに移すヘッダーの部品(この順に並べる) */
+const NAV_TOOL_PARTS = ["#beta-sw-box", "#lang-sw"];
+function navDrawerOpen() { return $(".app")?.classList.contains("nav-open") || false; }
+/** 引き出しを開け閉めする(ボタンの aria-expanded と文字もそろえる) */
+function setNavOpen(open) {
+  const app = $(".app"), btn = $("#nav-toggle");
+  if (!app || !btn) return;
+  app.classList.toggle("nav-open", open);
+  btn.setAttribute("aria-expanded", String(open));
+  btn.dataset.i18nAria = btn.dataset.i18nTitle = open ? "menu.close" : "menu.open";
+  btn.setAttribute("aria-label", t(btn.dataset.i18nAria));
+  btn.title = t(btn.dataset.i18nTitle);
+}
+/** 言語・β版の切り替えを、狭い画面なら引き出しへ、広い画面ならヘッダー(データの状態の前)へ置く */
+function placeNavTools(narrow) {
+  const tools = $("#nav-tools"), anchor = $("#status-pill");
+  if (!tools || !anchor) return;
+  NAV_TOOL_PARTS.forEach(sel => {
+    const part = $(sel);
+    if (!part) return;
+    if (narrow) tools.append(part); else anchor.before(part);
+  });
+  if (!narrow) setNavOpen(false);  // 広い画面には引き出しが無い
+}
+/** ☰ のボタン・Esc・画面の幅の変化を受ける(起動時に ctrl.html が呼ぶ) */
+function setupNavDrawer() {
+  const btn = $("#nav-toggle");
+  if (!btn) return;
+  btn.addEventListener("click", () => setNavOpen(!navDrawerOpen()));
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && navDrawerOpen()) { setNavOpen(false); btn.focus(); }
+  });
+  const media = window.matchMedia(NAV_NARROW_MEDIA);
+  media.addEventListener("change", e => placeNavTools(e.matches));
+  placeNavTools(media.matches);
+  relabelAlways.navToggle = () => setNavOpen(navDrawerOpen());
+  setNavOpen(false);
+}
+
 /* ---------- ビュー切り替え ---------- */
 const loaders = {};
 /* ページを離れてよいかを聞く関数(編集中のページが登録する)。どれかが false を返したら移らない */
@@ -168,6 +219,7 @@ const leaveGuards = [];
 function show(view) {
   if (view !== currentView && leaveGuards.some(ok => !ok(view))) return;
   const moved = view !== currentView;
+  setNavOpen(false);  // 狭い画面: ページを選んだら引き出しを閉じる(スクロールを戻す前に)
   views.forEach(v => { $("#view-" + v).hidden = v !== view; });
   currentView = view;
   if (moved) scrollView();  // 前のページのスクロール位置を持ち越さない

@@ -17,6 +17,6 @@
   "cycle.cambion.day": "Fass(昼)",
   "cycle.cambion.night": "Vome(夜)",
   "cycle.src.default": "基準時刻から計算",
-  "cycle.src.worldstate": "公式データで同期",
+  "cycle.src.worldstate": "最新データで同期",
   "cycle.src.manual": "手動で時刻合わせ"
 }

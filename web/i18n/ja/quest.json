@@ -8,7 +8,7 @@
   "quest.state.ready": "受けられる",
   "quest.state.locked": "前提が未完了",
   "quest.junction": "{to}ジャンクション",
-  "quest.lead": "クエストとジャンクションの完了状況です。前提が完了していないものはチェックできません(この PC に保存)。",
+  "quest.lead": "クエストとジャンクションの完了状況です。前提が完了していないものはチェックできません(この端末に保存)。",
   "quest.cats": "種類",
   "quest.placeholder": "名前で絞り込み(例: Natah / 二番目の夢)",
   "quest.filter.all": "すべての状態",

@@ -17,6 +17,6 @@
   "cycle.cambion.day": "Fass (day)",
   "cycle.cambion.night": "Vome (night)",
   "cycle.src.default": "Calculated from reference",
-  "cycle.src.worldstate": "Synced with official data",
+  "cycle.src.worldstate": "Synced with latest data",
   "cycle.src.manual": "Set by hand"
 }

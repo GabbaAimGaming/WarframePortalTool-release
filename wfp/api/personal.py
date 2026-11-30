@@ -1,19 +1,18 @@
-"""画面向け API: 個人データ(MOD 所持・マスター(ゲーム画面からの読み取りを含む)・クエスト・アルケイン・ToDo・ビルド・画像の文字認識)"""
+"""画面向け API: 個人データ(MOD 所持・マスター・クエスト・アルケイン・ToDo・ビルド)。PC・タブレットで共用。
+
+ゲーム画面・ビルドの画像の読み取り(文字認識)は PC 版だけなので wfp/api/scan(2026-11-29 に移した)
+"""
 from __future__ import annotations
 
-import threading
 from datetime import datetime, timezone
 
-import wfportal_msscan as msscan
-import wfportal_ocr as ocr
-from wfp.api.ocr import need_ocr, run_ocr
 from wfp.api.store import ApiError, Raw, Store, file_stamp, need_drops, str_list
 from wfp.core.arcane import ArcaneNotFound, arcane_table, set_arcanes_owned
 from wfp.core.errors import error_text
 from wfp.core.i18n import txt
 from wfp.core.text import norm
 from wfp.core.const import (
-    ARCANE_CATS, BUILD_IMAGE_MAX, BUILD_TYPES, MASTERY_CATS, MASTERY_EXTRA_FILE, MOD_TYPES, OCR_CACHE_DIR, OCR_DEFAULT_LANGS,
+    ARCANE_CATS, BUILD_IMAGE_MAX, BUILD_TYPES, MASTERY_CATS, MASTERY_EXTRA_FILE, MOD_TYPES,
     POLARITY_EN, QUEST_CATS, SOURCE_CATS,
 )
 from wfp.core.archon import shard_list
@@ -302,104 +301,6 @@ def delete_build(store: Store, name: str) -> list[dict]:
     return builds
 
 
-def analyze_build_image(store: Store, image_name: str, data: bytes | None) -> dict:
-    """保存済みの画像(image_name)か、送られてきた画像(data)を解析する。
-    保存済みの画像のファイルが無いときはエラーにせず {"missing": True} を返す(画面はその画像を飛ばす)"""
-    need_ocr(store)
-    names = store.names()
-    if not names.mods:
-        raise ApiError(txt("err.mods.nodata"), 409)
-    if image_name:
-        p = build_images.build_image_path(store.d, image_name)
-        if p is None:
-            return {"missing": True}
-        data = p.read_bytes()
-    if not data or not build_images.image_ext(data):
-        raise ApiError(txt("err.image.format"), 415)
-    raw = run_ocr(store, data, cache_dir=store.d / OCR_CACHE_DIR)
-    matcher = store.derived("@matcher", (names,), lambda: ocr.build_matcher(names))
-    result = ocr.analyze(raw, names, matcher)
-    result["has_items"] = bool(names.items)
-    return result
-
-
-def _start_png(data: bytes) -> tuple[threading.Thread | None, dict]:
-    """PNG なら展開を別のスレッドで始める(文字認識を待つあいだに並べて行う)。展開できなければ holder は空のまま"""
-    holder: dict = {}
-    if build_images.image_ext(data) != "png":
-        return None, holder
-
-    def decode() -> None:
-        try:
-            holder["png"] = msscan.read_png(data)
-        except ValueError:
-            pass  # 読めない PNG(16 ビット・インターレース等)は明るさを判定しない
-    worker = threading.Thread(target=decode, daemon=True)
-    worker.start()
-    return worker, holder
-
-
-def scan_mods(store: Store, data: bytes) -> dict:
-    """ゲームの MOD 一覧画面(の画像)から MOD 名を読み取る。所持チェックを付けるかは画面側で決める。
-    lit = 名前の文字が明るい(取得済み)か(PNG でなければ None)・confirmed = 利用者が所持と確定済み(読み取りで飛ばす)"""
-    need_ocr(store)
-    names = store.names()
-    if not names.mods:
-        raise ApiError(txt("err.mods.nodata"), 409)
-    if not data or not build_images.image_ext(data):
-        raise ApiError(txt("err.image.format"), 415)
-    worker, decoded = _start_png(data)
-    try:
-        # 何度も読むので、英語だけ・拡大は控えめにして速さを優先する。結果は保存しない
-        raw = run_ocr(store, data, cache_dir=None, langs="en-US", scale=1.5, speed="fast")
-    finally:
-        if worker:
-            worker.join()
-    matcher = store.derived("@modmatcher", (names,), lambda: ocr.NameMatcher([("mod", m["en"], m) for m in names.mods]))
-    result = ocr.analyze(raw, names, matcher)
-    marks = ocr.scan_marks(result["mods"], decoded.get("png"))
-    owned, confirmed = userdata.load_owned(store.d), userdata.load_confirmed(store.d)
-    conclave = {m["en"].lower() for m in names.mods if m.get("conclave")}
-    found, seen = [], set()
-    for m in marks:
-        k = m["en"].lower()
-        if m["kind"] == "mod" and k not in seen:
-            seen.add(k)
-            found.append({"en": m["en"], "ja": m["ja"], "score": m["score"], "read": m["read"], "lit": m["lit"],
-                          "owned": k in owned, "confirmed": k in owned and k in confirmed, "conclave": k in conclave})
-    return {"found": found, "lines": len(result["lines"])}
-
-
-def scan_mastery(store: Store, data: bytes) -> dict:
-    """ゲームの「プロフィール → エクストラ」の装備一覧(の画像)からマスター済みを読み取る。印を付けるかは画面側で決める
-    (付けるときは POST /api/mastery)。ここは何も書き込まない"""
-    need_ocr(store)
-    names = store.names()
-    if not names.mastery:
-        raise ApiError(txt("err.mastery.nodata"), 409)
-    if not data or build_images.image_ext(data) != "png":
-        raise ApiError(txt("err.msscan.png"), 415)
-    # PNG の展開(大きい画像で1〜2秒)は、文字認識(別のプロセス)を待つあいだに並べて行う
-    decoded: dict = {}
-
-    def decode() -> None:
-        try:
-            decoded["png"] = msscan.read_png(data)
-        except ValueError as err:
-            decoded["error"] = err
-    worker = threading.Thread(target=decode, daemon=True)
-    worker.start()
-    try:
-        # 日本語の小さい文字(ランク表記)を読むので、拡大は既定のまま。結果は保存しない
-        raw = run_ocr(store, data, cache_dir=None, langs=OCR_DEFAULT_LANGS)
-    finally:
-        worker.join()
-    if "error" in decoded:
-        raise ApiError(error_text(decoded["error"]), 415)
-    index = store.derived("@msindex", (names,), lambda: msscan.build_index(mastery_items(names)))
-    return msscan.analyze_mastery(raw, decoded["png"], index, userdata.load_mastered(store.d))
-
-
 def build_image(store: Store, name: str) -> Raw:
     """ビルドの画像。ファイル名は毎回ちがう乱数なので、長くキャッシュしてよい"""
     p = build_images.build_image_path(store.d, name)
@@ -408,15 +309,13 @@ def build_image(store: Store, name: str) -> Raw:
     return Raw(p.read_bytes(), build_images.IMAGE_MIME[p.suffix[1:]], "private, max-age=31536000, immutable")
 
 
-# (メソッド, パス) -> 処理。c はリクエスト(wfp/api/server.py の Request)。パスが / で終わるものは前方一致
+# (メソッド, パス) -> 処理。c はリクエスト(wfp/api/router.py の Request)。パスが / で終わるものは前方一致
 ROUTES = {
     ("GET", "/api/mods"): lambda c: mods_list(c.store),
     ("POST", "/api/mods/owned"): lambda c: set_owned(c.store, c.body()),
-    ("POST", "/api/mods/scan"): lambda c: scan_mods(c.store, c.image()),
     ("GET", "/api/mastery"): lambda c: mastery_list(c.store),
     ("POST", "/api/mastery"): lambda c: set_mastered(c.store, c.body()),
     ("GET", "/api/mastery/sources"): lambda c: mastery_sources(c.store, c.q.get("id", "")),
-    ("POST", "/api/mastery/scan"): lambda c: scan_mastery(c.store, c.image()),
     ("GET", "/api/quests"): lambda c: quests_list(c.store),
     ("POST", "/api/quests"): lambda c: set_quests(c.store, c.body()),
     ("GET", "/api/todo"): lambda c: todo_list(c.store),
@@ -429,6 +328,4 @@ ROUTES = {
     ("POST", "/api/builds/adopt"): lambda c: adopt_dev_build(c.store, c.body()),
     ("POST", "/api/build-image"): lambda c: {"builds": add_build_image(c.store, c.q.get("name", ""), c.image())},
     ("GET", "/api/build-image/"): lambda c: build_image(c.store, c.path.rsplit("/", 1)[1]),
-    ("POST", "/api/build-analyze"): lambda c: analyze_build_image(
-        c.store, c.q.get("image", ""), None if c.q.get("image", "") else c.image()),
 }

@@ -7,7 +7,7 @@
         <h2 data-i18n="page.cycle">サイクル</h2>
         <p class="lead" data-i18n="cyc.lead">昼夜などの切り替えと、デイリー・ウィークリーのリセットまでの時間です。周期から計算するので、通信しなくても表示できます。</p>
         <div class="cyc-sync">
-          <button class="btn" type="button" id="cyc-sync" data-i18n="cyc.sync">公式データで時刻合わせ</button>
+          <button class="btn" type="button" id="cyc-sync" data-i18n="cyc.sync">最新データで時刻合わせ</button>
           <span class="note" id="cyc-sync-info" role="status"></span>
         </div>
         <div class="err" id="cyc-sync-err" role="alert"></div>
@@ -16,9 +16,9 @@
           <div class="cards" id="cycle-cards"></div>
           <div id="cycle-spex"></div>
         </div>
-        <p class="note" data-i18n="cyc.note">「公式データで時刻合わせ」は、押したときだけ公式の World State に問い合わせて、平原・ZARIMANの切り替わりと PC の時計のずれを合わせます(60 秒以内に押し直したときは前回の結果を使います)。オーブ峡谷・デュヴィリは公式データに手がかりが無いため、基準時刻から計算します。</p>
+        <p class="note" data-i18n="cyc.note">「最新データで時刻合わせ」は、押したときだけ World State(ゲームの今の状態)に問い合わせて、平原・ZARIMANの切り替わりと端末の時計のずれを合わせます(60 秒以内に押し直したときは前回の結果を使います)。オーブ峡谷・デュヴィリは公式データに手がかりが無いため、基準時刻から計算します。</p>
         <details id="cycle-setup">
-          <summary data-i18n="cyc.manual">手動で時刻合わせ(公式データが取れないとき)</summary>
+          <summary data-i18n="cyc.manual">手動で時刻合わせ(最新データが取れないとき)</summary>
           <form id="cycle-form" class="formgrid" style="margin-top:12px">
             <label class="field"><span data-i18n="cyc.f.key">対象</span><select id="cf-key"></select></label>
             <label class="field"><span data-i18n="cyc.f.phase">いまのフェーズ</span><select id="cf-phase"></select></label>
@@ -27,7 +27,7 @@
             <div class="field"><span>&nbsp;</span><button class="btn" type="submit" data-i18n="duviri.adjust.save">保存</button></div>
           </form>
           <div class="err" id="cf-err" role="alert"></div>
-          <p class="note" data-i18n="cyc.f.note">ゲーム内で見た残り時間を入れると、以降はそこから計算して表示します。あとで「公式データで時刻合わせ」をすると、公式データの方で上書きします。</p>
+          <p class="note" data-i18n="cyc.f.note">ゲーム内で見た残り時間を入れると、以降はそこから計算して表示します。あとで「最新データで時刻合わせ」をすると、取得した時刻の方で上書きします。</p>
         </details>
       </section>
 <!-- PART:script -->

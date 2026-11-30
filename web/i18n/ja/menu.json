@@ -1,4 +1,7 @@
 {
   "menu.aria": "メニュー",
-  "menu.title": "Menu"
+  "menu.title": "Menu",
+  "menu.top": "ページの先頭へ戻る",
+  "menu.open": "メニューを開く",
+  "menu.close": "メニューを閉じる"
 }

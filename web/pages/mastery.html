@@ -5,7 +5,7 @@
       <!-- マスター一覧 -->
       <section id="view-mastery" hidden>
         <h2 data-i18n="page.mastery">マスター一覧</h2>
-        <p class="lead" data-i18n="ms.lead">Warframe・武器・コンパニオンなどのマスター状況です。左端のチェックでマスター済みとして記録します(この PC に保存)。</p>
+        <p class="lead" data-i18n="ms.lead">Warframe・武器・コンパニオンなどのマスター状況です。左端のチェックでマスター済みとして記録します(この端末に保存)。</p>
         <div class="seg" id="ms-cats" role="group" data-i18n-aria="part.cats" aria-label="カテゴリー"></div>
         <div class="row">
           <input type="text" class="search" id="ms-q" data-i18n-placeholder="ms.placeholder" placeholder="名前で絞り込み(例: Rhino / Soma)" autocomplete="off">
@@ -17,13 +17,13 @@
           <button class="btn ghost" type="button" id="ms-bulk-off" data-i18n="ms.bulk.off">表示中のチェックを外す</button>
           <button class="btn ghost" type="button" id="ms-csv" data-i18n="common.csv">CSVで保存</button>
         </div>
-        <div class="row" style="margin-top:8px">
+        <div class="row" style="margin-top:8px" data-feature="ocr">
           <button class="btn ghost live" id="ms-scan-toggle" type="button" aria-pressed="false">ゲーム画面の読み取り: OFF</button>
           <button class="btn ghost" id="ms-scan-file-btn" type="button" data-i18n="scan.file">スクリーンショットから読み取る</button>
           <input type="file" id="ms-scan-files" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden>
           <label class="chk"><input type="checkbox" id="ms-scan-confirm"> <span data-i18n="scan.confirm">自動でチェックせず、確認してから付ける</span></label>
         </div>
-        <div class="scan" id="ms-scan-panel" hidden aria-live="polite">
+        <div class="scan" id="ms-scan-panel" data-feature="ocr" hidden aria-live="polite">
           <div class="scan-head"><video id="ms-scan-video" muted playsinline></video>
             <div><b id="ms-scan-state"></b><div class="mini" id="ms-scan-stats"></div></div></div>
           <div id="ms-scan-new"></div>

@@ -8,7 +8,7 @@
   "quest.state.ready": "Available",
   "quest.state.locked": "Prerequisites missing",
   "quest.junction": "{to} Junction",
-  "quest.lead": "Completion status of quests and Junctions. Items whose prerequisites are not complete cannot be ticked (saved on this PC).",
+  "quest.lead": "Completion status of quests and Junctions. Items whose prerequisites are not complete cannot be ticked (saved on this device).",
   "quest.cats": "Type",
   "quest.placeholder": "Filter by name (e.g. Natah / The Second Dream)",
   "quest.filter.all": "All statuses",

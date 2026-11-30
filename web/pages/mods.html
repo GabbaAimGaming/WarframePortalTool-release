@@ -18,13 +18,13 @@
           <label class="chk"><input type="checkbox" id="mods-conclave"> <span data-i18n="mods.conclave">コンクレーヴの MOD を出す</span></label>
           <button class="btn ghost" id="mods-csv" type="button" data-i18n="common.csv">CSVで保存</button>
         </div>
-        <div class="row" style="margin-top:8px">
+        <div class="row" style="margin-top:8px" data-feature="ocr">
           <button class="btn ghost live" id="scan-toggle" type="button" aria-pressed="false">ゲーム画面の読み取り: OFF</button>
           <button class="btn ghost" id="scan-file-btn" type="button" data-i18n="scan.file">スクリーンショットから読み取る</button>
           <input type="file" id="scan-files" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden>
           <label class="chk"><input type="checkbox" id="scan-confirm"> <span data-i18n="scan.confirm">自動でチェックせず、確認してから付ける</span></label>
         </div>
-        <div class="scan" id="scan-panel" hidden aria-live="polite">
+        <div class="scan" id="scan-panel" data-feature="ocr" hidden aria-live="polite">
           <div class="scan-head"><video id="scan-video" muted playsinline></video>
             <div><b id="scan-state"></b><div class="mini" id="scan-stats"></div></div></div>
           <div id="scan-new"></div>

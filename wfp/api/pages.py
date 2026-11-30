@@ -14,6 +14,7 @@ parts.html(画面の共通部品)・pages/<id>.html(ページごとの表示部�
   {言語: 表} の JSON に置き換える。日本語(ja/)は必須で先頭、ほかはフォルダ名の順
 - 画面でも使う Python の定数(PAGE_CONSTS。core/const の名前)は、メイン画面の `CONST_SLOT` の箇所に {名前: 値} の JSON で差し込む
   (画面で手で写さない。足すときは PAGE_CONSTS に名前を1つ)
+- その版で出す機能(core/const の UI_FEATURES。edition = "pc" / "tablet")は、両方の画面の i18n.html の `FEATURES_SLOT` に名前の配列で差し込む
 """
 from __future__ import annotations
 
@@ -22,14 +23,15 @@ import re
 from pathlib import Path
 
 from wfp.core import const, i18n
-from wfp.core.const import I18N_BASE, I18N_DIR, WEB_DIR
+from wfp.core.const import EDITIONS, I18N_BASE, I18N_DIR, UI_FEATURES, WEB_DIR
 
 BASE = "ctrl.html"
 UI_FILES = ("ctrl.html", "menu.html", "view.html", "i18n.html", "parts.html")  # 基礎部・メニュー部・全体の CSS・文字を引く部品・共通部品
 PAGES_DIR = "pages"  # ページごとのファイル(web/pages/<id>.html)。INCLUDE の「ファイル名」に書くとページ全部になる
 # ページの並び(マークアップと処理を差し込む順。メニューの並びは web/menu.html の MENU で、これとは別)
 PAGE_FILES = ("home", "item", "area", "enemy", "recipe", "mods", "arcane", "baro", "riven", "mastery", "quests", "todo", "invasion",
-              "arbitration", "cycle", "duviri", "modstats", "primes", "qa", "build", "sim", "tips", "guide", "update")
+              "arbitration", "cycle", "duviri", "modstats", "primes", "qa", "build", "sim", "tips", "guide", "update",
+              "clicker")
 PAGE_PARTS = ("view", "script")  # ページのファイルに必須の部品(style は任意)
 PAGE_PART_KINDS = PAGE_PARTS + ("style",)
 BUILDER = "wfportal_builder.html"
@@ -38,8 +40,10 @@ INCLUDE = re.compile(r"^[ \t]*<!-- INCLUDE:([\w.-]+)#(\w+) -->[ \t]*$")
 PART = re.compile(r"^[ \t]*<!-- PART:(\w+) -->[ \t]*$")
 I18N_SLOT = "/* I18N:DATA */ {}"
 CONST_SLOT = "/* CONST:DATA */ {}"
-# 画面(メイン画面の CONST)に差し込む core/const の定数。dict は並びのあるキーの一覧に、tuple は配列にする
-PAGE_CONSTS = ("AREA_KINDS", "AREA_KIND_DEFAULT", "ITEM_KIND_DEFAULT", "ENEMY_KIND_DEFAULT", "RARITY_ORDER")
+FEATURES_SLOT = "/* FEATURES:DATA */ []"  # i18n.html(両方の画面)。その版で出す機能(core/const の UI_FEATURES)
+# 画面(メイン画面の CONST)に差し込む core/const の定数。dict は並びのあるキーの一覧に、tuple は配列に、文字列はそのまま
+PAGE_CONSTS = ("AREA_KINDS", "AREA_KIND_DEFAULT", "ITEM_KIND_DEFAULT", "ENEMY_KIND_DEFAULT", "RARITY_ORDER", "USERDATA_EXPORT_NAME",
+               "CLICKER_KINDS")
 LANG_CODE = re.compile(r"^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$")
 
 
@@ -170,8 +174,8 @@ def inject_i18n(html: str, tables: dict) -> str:
 
 
 def page_consts() -> dict[str, list]:
-    """画面に差し込む定数 {名前: 値}(PAGE_CONSTS。dict はキーの一覧)"""
-    return {name: list(getattr(const, name)) for name in PAGE_CONSTS}
+    """画面に差し込む定数 {名前: 値}(PAGE_CONSTS。dict はキーの一覧・文字列はそのまま)"""
+    return {name: (v if isinstance(v := getattr(const, name), str) else list(v)) for name in PAGE_CONSTS}
 
 
 def read_ui(folder: Path | None = None, files: tuple[str, ...] = UI_FILES, pages: tuple[str, ...] = PAGE_FILES) -> dict[str, str]:
@@ -189,12 +193,21 @@ def read_ui(folder: Path | None = None, files: tuple[str, ...] = UI_FILES, pages
     return texts
 
 
-def ui_html(folder: Path | None = None) -> bytes:
-    """メイン画面の HTML(毎回ファイルから組み立て、言語の表を差し込む。編集がすぐ反映される)"""
+def edition_features(edition: str) -> list[str]:
+    """その版で出す機能の名前(core/const の UI_FEATURES の順)。知らない版は PageError"""
+    if edition not in EDITIONS:
+        raise PageError(f"知らない版です: {edition}(core/const の EDITIONS)")
+    return [name for name, editions in UI_FEATURES.items() if edition in editions]
+
+
+def ui_html(folder: Path | None = None, edition: str = "pc") -> bytes:
+    """メイン画面の HTML(毎回ファイルから組み立て、言語の表・定数・その版で出す機能を差し込む。編集がすぐ反映される)"""
     html = inject_i18n(assemble(read_ui(folder)), read_i18n(folder))
+    html = inject_data(html, FEATURES_SLOT, edition_features(edition))
     return inject_data(html, CONST_SLOT, page_consts()).encode("utf-8")
 
 
-def builder_html(folder: Path | None = None) -> bytes:
-    """シミュレータの HTML(文字を引く部品と言語の表を差し込む。毎回ファイルから組み立てる)"""
-    return inject_i18n(assemble(read_ui(folder, BUILDER_FILES, ()), BUILDER), read_i18n(folder)).encode("utf-8")
+def builder_html(folder: Path | None = None, edition: str = "pc") -> bytes:
+    """シミュレータの HTML(文字を引く部品・言語の表・その版で出す機能を差し込む。毎回ファイルから組み立てる)"""
+    html = inject_i18n(assemble(read_ui(folder, BUILDER_FILES, ()), BUILDER), read_i18n(folder))
+    return inject_data(html, FEATURES_SLOT, edition_features(edition)).encode("utf-8")

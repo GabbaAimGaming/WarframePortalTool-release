@@ -6,7 +6,7 @@
       <!-- バロ吉入手一覧 -->
       <section id="view-baro" hidden>
         <h2 data-i18n="page.baro">バロ吉入手一覧</h2>
-        <p class="lead" data-i18n="baro.lead">Void 商人(Baro Ki'Teer)が今回持ってきた品物と、これまでに持ってきた品物を、自分の所持と照合します。MOD は「MOD入手一覧」の所持、武器は「マスター一覧」のマスター済みで判定し、装飾・外装などはこのページでチェックします(この PC に保存)。</p>
+        <p class="lead" data-i18n="baro.lead">Void 商人(Baro Ki'Teer)が今回持ってきた品物と、これまでに持ってきた品物を、自分の所持と照合します。MOD は「MOD入手一覧」の所持、武器は「マスター一覧」のマスター済みで判定し、装飾・外装などはこのページでチェックします(この端末に保存)。</p>
         <div class="cyc-sync">
           <button class="btn" type="button" id="baro-update" data-i18n="baro.update">バロ情報を更新</button>
           <span class="note" id="baro-info" role="status"></span>
@@ -21,7 +21,7 @@
         </div>
         <div class="summary" id="baro-summary"></div>
         <div id="baro-out"></div>
-        <p class="note" data-i18n="baro.note">履歴リストは、公式データ(「データ更新」で取得)から作る初期リスト(名前が Prisma で始まる武器など・名前が Primed で始まるレジェンダリーの MOD・Primed Chamber)に、この PC で記録したバロの来訪を足したものです。今回の品物は「バロ情報を更新」を押したときだけ公式の World State に問い合わせて取得し、バロが来ていれば来訪を記録します(リストに無い品物は追加し、ある品物は「最後に来た日」「回数」を更新)。過去の日付は分からないため、「最後に来た日」「回数」はこの PC で記録した来訪だけで数えます(TennoCon の来訪は記録しません)。名前が Skin で終わるものは装飾・外装として扱います。消耗品・ブースター・レリックなど何度でも買えるものは照合しません。初期リストから外す Primed MOD・追加する品物は、ツールのフォルダの data/baro_rules.json で変えられます。</p>
+        <p class="note" data-i18n="baro.note">履歴リストは、公式データ(「データ更新」で取得)から作る初期リスト(名前が Prisma で始まる武器など・名前が Primed で始まるレジェンダリーの MOD・Primed Chamber)に、この端末で記録したバロの来訪を足したものです。今回の品物は「バロ情報を更新」を押したときだけ World State(ゲームの今の状態)に問い合わせて取得し、バロが来ていれば来訪を記録します(リストに無い品物は追加し、ある品物は「最後に来た日」「回数」を更新)。過去の日付は分からないため、「最後に来た日」「回数」はこの端末で記録した来訪だけで数えます(TennoCon の来訪は記録しません)。名前が Skin で終わるものは装飾・外装として扱います。消耗品・ブースター・レリックなど何度でも買えるものは照合しません。初期リストから外す Primed MOD・追加する品物は、ツールのフォルダの data/baro_rules.json で変えられます。</p>
       </section>
 <!-- PART:script -->
 /* ---------- バロ吉入手一覧 ---------- */

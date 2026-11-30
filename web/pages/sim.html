@@ -37,7 +37,7 @@ relabel.sim = () => applyViewText("sim");  // 中の計算画面は setLang が 
 loaders.sim = () => {
   applyViewText("sim");
   const f = $("#sim-frame");
-  if (!f.getAttribute("src")) f.setAttribute("src", "/builder?lang=" + encodeURIComponent(lang));  // 言語はポータルに合わせる
+  if (!frameOpened(f)) openFrame(f, "/builder?lang=" + encodeURIComponent(lang));  // 言語はポータルに合わせる(parts.html の openFrame)
   else simFit();
 };
 function simReload() { try { const w = $("#sim-frame").contentWindow; if (w && w.wfReload) w.wfReload(); } catch (e) {} }

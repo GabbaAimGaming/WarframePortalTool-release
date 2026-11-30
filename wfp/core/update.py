@@ -22,6 +22,14 @@ from wfp.core.const import DROPS_URLS, WFCD_BASES, WFCD_EXTRA
 from wfp.fetch import exports, logos, net
 from wfp.store import gamedata, userdata, userdb
 
+_config = {"logos": True}  # 版ごとの設定(configure で決める。既定は PC 版)
+
+
+def configure(logos: bool = True) -> None:
+    """データ更新の版ごとの設定を決める(タブレット版の起動時に1回。既定は PC 版)。
+    logos: 初回にロゴ素材(公式ファンキット)を取るか。タブレット版は Dropbox が CORS で取れないので False(ロゴ無しでよい。利用者の判断)"""
+    _config.update(logos=logos)
+
 
 class UpdateFailed(TextFailure):
     """データ更新を続けられない(ドロップ表か名前辞書が取れなかった)。文はテキスト指定"""
@@ -226,6 +234,6 @@ def update_all(d: Path, langs: tuple[str, ...] = (), plus: bool | None = None) -
 
     update_offers(d, resolve_plus(d, plus), names["updated"])
 
-    if not logos.find_logos_dir(d):  # 初回(ロゴ素材が未取得)のときだけ取得する
+    if _config["logos"] and not logos.find_logos_dir(d):  # 初回(ロゴ素材が未取得)のときだけ取得する。タブレット版は取らない(configure)
         logos.fetch_logos(d)
 

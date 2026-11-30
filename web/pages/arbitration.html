@@ -17,7 +17,7 @@
 <!-- PART:script -->
 /* ---------- 仲裁 ---------- */
 /* 今の枠と次の枠は API(Python)側で作る。ここは表示・残り時間・取り直しだけ。文字はすべて I18N(t)から。
-   残り時間は API の now(PC の時計のずれは補正済み)に、受け取ってからの経過を足して数える。今の枠が終わったら読み直す */
+   残り時間は API の now(端末の時計のずれは補正済み)に、受け取ってからの経過を足して数える。今の枠が終わったら読み直す */
 let arb = null, arbAt = 0;
 const arbNow = () => arb.now + (Date.now() - arbAt) / 1000;
 const arbClock = sec => new Date(sec * 1000).toLocaleString(locale(), { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });

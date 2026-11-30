@@ -79,7 +79,7 @@ $("#item-cats").addEventListener("click", e => {
   pref.set("wf-part-cat", itemCat);
   itemSearch.search(false);
 });
-$("#item-noprime").addEventListener("change", e => {  // 入手先がレリックのパーツ(Prime)を候補から外す。この PC に覚えさせる
+$("#item-noprime").addEventListener("change", e => {  // 入手先がレリックのパーツ(Prime)を候補から外す。この端末に覚えさせる
   pref.setFlag("wf-part-noprime", e.target.checked);
   itemSearch.search(false);
 });

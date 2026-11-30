@@ -5,9 +5,9 @@
       <!-- 侵略サイクル(文字は I18N の data-i18n で差し替え。中の日本語は読み込み前の表示) -->
       <section id="view-invasion" hidden>
         <h2 data-i18n="page.invasion">侵略サイクル</h2>
-        <p class="lead" data-i18n="invasion.lead">いま進行中の侵略と、侵略で手に入る武器パーツの取得状況です。侵略の一覧は「公式データで更新」を押したときに取り直します。</p>
+        <p class="lead" data-i18n="invasion.lead">いま進行中の侵略と、侵略で手に入る武器パーツの取得状況です。侵略の一覧は「最新データで更新」を押したときに取り直します。</p>
         <div class="cyc-sync">
-          <button class="btn" type="button" id="inv-sync" data-i18n="invasion.sync">公式データで更新</button>
+          <button class="btn" type="button" id="inv-sync" data-i18n="invasion.sync">最新データで更新</button>
           <span class="note" id="inv-info" role="status"></span>
         </div>
         <div class="err" id="inv-err" role="alert"></div>
@@ -22,12 +22,12 @@
             <div class="inv-parts" id="inv-parts"></div>
           </div>
         </div>
-        <p class="note" data-i18n="invasion.note">報酬はその陣営の側でミッションを3回クリアすると手に入ります。完了した侵略は表示しません。取得済みのチェックはこの PC に保存され、ツールの更新では消えません。</p>
+        <p class="note" data-i18n="invasion.note">報酬はその陣営の側でミッションを3回クリアすると手に入ります。完了した侵略は表示しません。取得済みのチェックはこの端末に保存され、ツールの更新では消えません。</p>
       </section>
 <!-- PART:script -->
 /* ---------- 侵略サイクル ---------- */
 /* 一覧・照合は API(Python)側で作る。ここは表示とチェックの送信だけ。文字はすべて I18N(t)から。
-   侵略の一覧を取り直すのは「公式データで更新」を押したときだけ(開いたときは保存済みの結果を出す) */
+   侵略の一覧を取り直すのは「最新データで更新」を押したときだけ(開いたときは保存済みの結果を出す) */
 let inv = null;
 const invFmt = (key, vals) => Object.entries(vals).reduce((s, [k, v]) => s.split("{" + k + "}").join(v), t(key));
 /* 陣営名: 表に無い値(新しい陣営)は World State の値のまま出す */

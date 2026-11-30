@@ -1,0 +1,331 @@
+<!-- ページ「設計図クリッカー」(id clicker。隠しページ = web/menu.html の HIDDEN_PAGES。入口はトップの左下のアイコン)。お遊び機能・PC 版だけ
+     (UI_FEATURES の clicker・menu.html の PAGE_FEATURES)。商品と実績の表は GET /api/clicker(data/clicker/clicker.json)。
+     遊んだ記録はこの PC のブラウザ(pref の wf-clicker)だけに置く。利用者データ(userdata.db)・書き出しには入れない -->
+<!-- PART:view -->
+      <!-- 上(見出し〜フォーマ欄)は動かさず、下の3列(アイテム & MOD・フレーム・ホノリア)をそれぞれの中でスクロールする -->
+      <section id="view-clicker" hidden>
+        <div class="clk-head">
+        <h2 data-i18n="page.clicker">設計図クリッカー</h2>
+        <p class="lead" data-i18n="clicker.lead">設計図を押すと 1 個手に入ります。集めた設計図で商品を買って、ひたすら稼ぎましょう。</p>
+        <div class="err" id="clk-err" role="alert"></div>
+        <div class="clk-top">
+          <button type="button" class="clk-bp" id="clk-bp"><span class="bp-icon" aria-hidden="true"></span><span data-i18n="clicker.bp">Harrow シャーシ 設計図</span></button>
+          <div class="clk-stats" id="clk-stats" aria-live="off"></div>
+        </div>
+        <div class="clk-toast" id="clk-toast" role="status" aria-live="polite"></div>
+        <!-- フォーマを刺す(転生)。設定(clicker.json の forma)が無ければ出さない -->
+        <div class="clk-forma" id="clk-forma-box" hidden>
+          <div class="clk-forma-text"><b data-i18n="clicker.forma">フォーマ</b> <span id="clk-forma-info"></span>
+            <span class="clk-forma-gain" id="clk-forma-gain"></span></div>
+          <button class="btn" type="button" id="clk-forma" data-i18n="clicker.forma.btn">フォーマを刺す</button>
+          <p class="note" id="clk-forma-note"></p>
+        </div>
+        </div>
+        <div class="clk-cols" id="clk-cols">
+          <div class="card clk-col"><header><b data-i18n="clicker.shop.click">アイテム & MOD</b><span class="clk-sub" data-i18n="clicker.shop.click.sub">押す数が増える</span></header>
+            <div class="clk-scroll" id="clk-shop-click"></div></div>
+          <div class="card clk-col"><header><b data-i18n="clicker.shop.auto">フレーム</b><span class="clk-sub" data-i18n="clicker.shop.auto.sub">毎秒ひとりでに増える</span></header>
+            <div class="clk-scroll" id="clk-shop-auto"></div></div>
+          <div class="card clk-col"><header><b data-i18n="clicker.ach">ホノリア</b><span class="clk-ach-count" id="clk-ach-count"></span></header>
+            <div class="clk-scroll">
+              <ul class="clk-ach" id="clk-ach"></ul>
+              <div class="row clk-foot">
+                <button class="btn ghost" type="button" data-go="home" data-i18n="clicker.home">トップへ戻る</button>
+                <button class="btn danger" type="button" id="clk-reset" data-i18n="clicker.reset">最初からやり直す</button>
+              </div>
+              <p class="note clk-note" data-i18n="clicker.note">記録はこの PC のブラウザにだけ保存します。ページを閉じているあいだも、毎秒の分は最大 8 時間まで貯まります。</p>
+            </div></div>
+        </div>
+      </section>
+<!-- PART:style -->
+<style>
+/* ページの高さを表示画面(main)いっぱいにして、上は固定・下の3列は列の中でスクロール(main 自体はスクロールしない) */
+#view-clicker:not([hidden]) { display: flex; flex-direction: column; height: 100%; min-height: 480px; }
+.clk-head { flex: none; }
+.clk-cols { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 6px; }
+.clk-col { display: flex; flex-direction: column; min-height: 0; margin: 0; }
+.clk-col > header { flex: none; display: flex; align-items: baseline; gap: 8px; }
+.clk-sub { font-size: 12px; color: var(--mute); font-weight: 400; }
+.clk-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+@media (max-width: 900px) {  /* 幅が足りなければ縦に積み、ページ全体でスクロール(列の中は高さを決めてスクロール) */
+  #view-clicker:not([hidden]) { height: auto; }
+  .clk-cols { grid-template-columns: minmax(0, 1fr); }
+  .clk-scroll { max-height: 60vh; }
+}
+/* 上は低めに: 設計図のボタンの横に数字を横並び(見出しの下に値) */
+#view-clicker .lead { margin-bottom: 8px; }
+.clk-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; margin: 4px 0 2px; }
+.clk-bp { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 14px; font: inherit; font-size: 12px; color: var(--ink);
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; user-select: none; }
+.clk-bp .bp-icon { font-size: 64px; transition: transform .06s; }
+.clk-bp:active .bp-icon { transform: scale(.92); }
+.clk-stats { display: grid; grid-template-rows: auto auto; grid-auto-flow: column; gap: 2px 28px; font-size: 13px; color: var(--mute); }
+.clk-stats b { font-size: 20px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.clk-toast { min-height: 1.5em; margin: 2px 0; font-weight: 700; color: var(--accent); }
+/* 商品の行: 上の段 = 名前と効果・1 個の値段、下の段 = 所持の数・まとめ買いのボタン(+1・+10・+100) */
+.clk-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: center; padding: 8px 14px; border-top: 1px solid var(--line); }
+.clk-item:first-child { border-top: 0; }
+.clk-item.poor .clk-name, .clk-item.poor .clk-price { opacity: .45; }  /* +1 も買えない */
+.clk-item .clk-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.clk-item .clk-name span, .clk-item .clk-own { font-size: 12px; color: var(--mute); }
+.clk-item .clk-price { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.clk-buys { display: flex; gap: 4px; justify-content: flex-end; }
+.clk-buy { min-width: 44px; padding: 2px 8px; font: inherit; font-size: 12px; color: var(--ink); background: var(--panel-2);
+  border: 1px solid var(--line); border-radius: 4px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.clk-buy:hover:not(:disabled), .clk-buy:focus-visible { border-color: var(--accent); color: var(--accent); }
+.clk-buy:disabled { cursor: default; opacity: .4; }
+.clk-ach { list-style: none; margin: 0; padding: 0; }
+.clk-ach li { display: flex; gap: 8px; padding: 6px 14px; border-top: 1px solid var(--line); font-size: 13px; }
+.clk-ach li:first-child { border-top: 0; }
+.clk-ach li:not(.done) { color: var(--mute); }
+.clk-ach li .clk-mark { width: 1.2em; text-align: center; }
+.clk-ach-count { margin-left: auto; font-size: 12px; color: var(--mute); }
+.clk-foot { margin: 14px 14px 0; }
+.clk-note { margin: 8px 14px 14px; }
+.clk-forma { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 2px 0 4px; padding: 8px 14px;
+  border: 1px solid var(--accent); border-radius: 8px; background: var(--accent-bg); }
+.clk-forma[hidden] { display: none; }  /* 上の display: flex が hidden を打ち消すので戻す */
+.clk-forma-text { flex: 1 1 280px; }
+.clk-forma-gain { display: block; font-size: 12px; color: var(--mute); }
+.clk-forma .note { flex: 1 1 100%; margin: 0; }
+.clk-half { margin-right: 6px; padding: 0 6px; font-size: 11px; color: var(--accent); border: 1px solid var(--accent); border-radius: 4px; }
+</style>
+<!-- PART:script -->
+/* ---------- 設計図クリッカー(隠しページ) ---------- */
+/* 表(商品・実績)は GET /api/clicker を1回だけ取る。記録 clkState は pref の CLK_SAVE_KEY(JSON)。
+   毎秒の分は everySecond(表示中だけ呼ばれる)で、前に記録した時刻からの経過で足す = 閉じていた間の分も CLK_AWAY_MAX 秒まで入る。
+   フォーマを刺す(転生。設定は clkTable.forma): 設計図・商品・今回の周回の累計(run)を戻し、本数で倍率が上がり MOD が1つずつ半額になる。
+   生涯の累計(total)・押した回数・ホノリア(実績)は残す */
+const CLK_SAVE_KEY = "wf-clicker";
+const CLK_AWAY_MAX = 8 * 3600;  // 閉じていた間に貯まる上限(秒)
+const CLK_TOAST_MS = 3500;      // 実績解除などの知らせを出しておく時間
+const CLK_BUY_STEPS = [1, 10, 100];  // まとめ買いのボタン(足りなければ押せない = 買えるだけ買うことはしない。利用者の判断)
+let clkTable = null, clkState = null, clkToastTimer = null;
+const clkArming = createArming(() => renderClkArms());  // やり直し・フォーマの2段階の確認(parts.html)
+
+function clkBlank() { return { bp: 0, total: 0, run: 0, clicks: 0, forma: 0, owned: {}, done: [], at: Date.now() }; }
+/* 記録を読む。壊れていたら黙って最初から(数でない値・負の値は 0) */
+function clkLoadState() {
+  const raw = pref.json(CLK_SAVE_KEY), out = clkBlank();
+  if (!raw || typeof raw !== "object") return out;
+  const num = x => (typeof x === "number" && isFinite(x) && x > 0 ? x : 0);
+  ["bp", "total", "clicks", "run"].forEach(k => { out[k] = num(raw[k]); });
+  if (raw.run === undefined) out.run = out.total;  // フォーマの前の記録は、ここまでを今回の周回とみなす
+  out.forma = Math.floor(num(raw.forma));
+  const ids = new Set(clkTable.shop.map(x => x.id));  // 表から無くなった商品は捨てる(買った数のホノリアに数えない)
+  if (raw.owned && typeof raw.owned === "object") {
+    Object.entries(raw.owned).filter(([k]) => ids.has(k)).forEach(([k, v]) => { out.owned[k] = Math.floor(num(v)); });
+  }
+  if (Array.isArray(raw.done)) out.done = raw.done.filter(x => typeof x === "string");
+  if (num(raw.at)) out.at = Math.min(raw.at, Date.now());
+  return out;
+}
+function clkSave() { clkState.at = Date.now(); pref.setJson(CLK_SAVE_KEY, clkState); }
+const clkNum = n => Math.floor(n).toLocaleString(locale());
+const clkRateNum = n => n.toLocaleString(locale(), { maximumFractionDigits: 1 });  // 1 回で・毎秒(フォーマの倍率で端数が出る)
+const clkOwned = id => clkState.owned[id] || 0;
+/* フォーマ1本ごとに、mod の商品を並び順に1つずつ半額にする(全部半額になったら、それ以上は倍率だけ) */
+function clkHalved(item) {
+  const f = clkTable.forma;
+  return !!f && item.mod && clkTable.shop.filter(x => x.mod).indexOf(item) < clkState.forma;
+}
+/* n 個まとめて買う値段(1 個ずつ値上がりした値段の合計。1 個ずつ切り上げて足すので +1 を n 回押したときと同じ) */
+function clkPrice(item, n = 1) {
+  const rate = clkHalved(item) ? clkTable.forma.mod_cost : 1, owned = clkOwned(item.id);
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += Math.ceil(item.cost * item.grow ** (owned + i) * rate);
+  return sum;
+}
+const clkMult = () => (clkTable.forma ? 1 + clkTable.forma.bonus * clkState.forma : 1);
+const clkItemName = id => t("clicker.item." + id);
+/* Prime 化(clkTable.prime): フレーム(auto)を at 体持つと毎秒の数が mult 倍・名前に Prime(keep_name の商品は名前を変えない = Stalker) */
+const clkPrimed = item => !!clkTable.prime && item.kind === "auto" && clkOwned(item.id) >= clkTable.prime.at;
+const clkPrimeMult = item => (clkPrimed(item) ? clkTable.prime.mult : 1);
+const clkShopName = item => (clkPrimed(item) && !item.keep_name
+  ? fmt("clicker.prime.name", { name: clkItemName(item.id) }) : clkItemName(item.id));
+/* kind の商品で増える数の合計(click は素の 1 を足す) */
+function clkRate(kind) {
+  const sum = clkTable.shop.filter(x => x.kind === kind).reduce((n, x) => n + x.gain * clkOwned(x.id) * clkPrimeMult(x), 0);
+  return (kind === "click" ? 1 + sum : sum) * clkMult();
+}
+function clkGain(n) { clkState.bp += n; clkState.total += n; clkState.run += n; }
+/* 前に記録した時刻からの毎秒の分を足して、足した数を返す */
+function clkCatchUp() {
+  const sec = Math.min(Math.max((Date.now() - clkState.at) / 1000, 0), CLK_AWAY_MAX);
+  const n = clkRate("auto") * sec;
+  clkGain(n);
+  clkState.at = Date.now();
+  return n;
+}
+/* 実績の条件の今の値 */
+function clkStat(a) {
+  if (a.stat === "total") return clkState.total;
+  if (a.stat === "clicks") return clkState.clicks;
+  if (a.stat === "bought") return Object.values(clkState.owned).reduce((n, v) => n + v, 0);
+  if (a.stat === "owned") return clkOwned(a.item);
+  if (a.stat === "rate") return clkRate("auto");
+  if (a.stat === "forma") return clkState.forma;
+  return clkStatAll(a.stat);
+}
+/* 「全部」と Prime の数の条件(all_* は満たせば 1。商品を足しても目標を直さなくてよい) */
+function clkStatAll(stat) {
+  const mods = clkTable.shop.filter(x => x.mod), frames = clkTable.shop.filter(x => x.kind === "auto");
+  if (stat === "all_mods") return clkTable.forma && mods.length && clkState.forma >= mods.length ? 1 : 0;
+  if (stat === "primes") return frames.filter(clkPrimed).length;
+  if (stat === "all_primes") return clkTable.prime && frames.length && frames.every(clkPrimed) ? 1 : 0;
+  return 0;
+}
+/* まだの実績(ホノリア)で条件を満たしたものを達成にして、名前を知らせる。lead があれば知らせの頭に付ける(フォーマ・留守のあいだ) */
+function clkCheckAch(lead = "") {
+  const got = clkTable.achievements.filter(a => !clkState.done.includes(a.id) && clkStat(a) >= a.goal);
+  got.forEach(a => clkState.done.push(a.id));
+  const texts = [lead, ...got.map(a => fmt("clicker.toast", { name: t("clicker.ach." + a.id) }))].filter(Boolean);
+  if (texts.length) clkToast(texts.join(" / "));
+  if (got.length) renderClkAch();
+}
+function clkToast(text) {
+  $("#clk-toast").textContent = text;
+  clearTimeout(clkToastTimer);
+  clkToastTimer = setTimeout(() => { $("#clk-toast").textContent = ""; }, CLK_TOAST_MS);
+}
+/* 押した・買った・毎秒のあとの共通: 実績を見て、記録して、数を描き直す。商品は買ったときだけ描き直す(ほかは買えるかだけ) */
+function clkAfter(bought = false, lead = "") {
+  clkCheckAch(lead); clkSave(); renderClkStats(); renderClkForma();
+  if (bought) renderClkShop(); else clkRefreshShop();
+}
+function clkClick() {
+  if (!clkTable) return;
+  clkState.clicks += 1;
+  clkGain(clkRate("click"));
+  clkAfter();
+}
+function clkBuy(id, n) {
+  const item = clkTable.shop.find(x => x.id === id);
+  if (!item || !CLK_BUY_STEPS.includes(n) || clkState.bp < clkPrice(item, n)) return;
+  clkCatchUp();  // 買う前までの毎秒の分は、前の数で数える
+  const wasPrime = clkPrimed(item);
+  clkState.bp -= clkPrice(item, n);
+  clkState.owned[id] = clkOwned(id) + n;
+  const primed = !wasPrime && clkPrimed(item) && !item.keep_name;  // Prime になった知らせ(名前の変わらない Stalker は数字だけ)
+  clkAfter(true, primed ? fmt("clicker.prime.done", { name: clkShopName(item), x: clkRateNum(clkTable.prime.mult) }) : "");
+}
+/* いま刺すと何本か・次の1本までの残り(今回の周回の累計で数える) */
+function clkFormaGain() {
+  const f = clkTable.forma;
+  return f ? Math.floor((clkState.run / f.need) ** f.power) : 0;
+}
+function clkFormaLeft() {
+  const f = clkTable.forma;
+  return Math.max(0, f.need * (clkFormaGain() + 1) ** (1 / f.power) - clkState.run);
+}
+/* フォーマを刺す: 設計図・商品・今回の周回を戻して本数を足す(2回押し) */
+function clkForma() {
+  const gain = clkFormaGain();
+  if (gain < 1 || !clkArming.press("forma")) return;
+  clkCatchUp();
+  Object.assign(clkState, { bp: 0, run: 0, owned: {}, forma: clkState.forma + gain });
+  clkCheckAch(fmt("clicker.forma.done", { n: gain }));
+  clkSave();
+  renderClicker();
+}
+function clkTick() { if (clkTable && clkState) { clkCatchUp(); clkAfter(); } }
+
+function renderClkStats() {
+  const row = (key, text) => `<span>${esc(t(key))}</span><b>${esc(text)}</b>`;
+  $("#clk-stats").innerHTML = row("clicker.have", clkNum(clkState.bp)) + row("clicker.per_click", clkRateNum(clkRate("click")))
+    + row("clicker.per_sec", clkRateNum(clkRate("auto"))) + row("clicker.run", clkNum(clkState.run)) + row("clicker.total", clkNum(clkState.total));
+}
+/* まとめ買いのボタン。マウスを乗せると、その個数の合計の値段(title) */
+function clkBuyButton(item, n) {
+  const price = clkPrice(item, n);
+  return `<button type="button" class="clk-buy" data-clk-buy="${esc(item.id)}" data-clk-n="${n}" data-clk-price="${price}"
+    title="${esc(fmt("clicker.buy.title", { n, price: clkNum(price) }))}"${clkState.bp < price ? " disabled" : ""}>+${n}</button>`;
+}
+function clkShopItem(item) {
+  const price = clkPrice(item);
+  return `<div class="clk-item${clkState.bp < price ? " poor" : ""}" data-clk-item="${esc(item.id)}">
+    <span class="clk-name"><b>${esc(clkShopName(item))}</b><span>${esc(fmt("clicker.eff." + item.kind, { n: clkRateNum(item.gain * clkMult() * clkPrimeMult(item)) }))}</span></span>
+    <span class="clk-price">${clkHalved(item) ? `<span class="clk-half">${esc(t("clicker.half"))}</span>` : ""}${esc(fmt("clicker.price", { n: clkNum(price) }))}</span>
+    <span class="clk-own">${esc(fmt("clicker.owned", { n: clkNum(clkOwned(item.id)) }))}</span>
+    <span class="clk-buys">${CLK_BUY_STEPS.map(n => clkBuyButton(item, n)).join("")}</span></div>`;
+}
+/* ショップは種類ごとの列(core/const の CLICKER_KINDS = click はアイテム & MOD・auto はフレーム) */
+function renderClkShop() {
+  CONST.CLICKER_KINDS.forEach(kind => {
+    $("#clk-shop-" + kind).innerHTML = clkTable.shop.filter(x => x.kind === kind).map(clkShopItem).join("");
+  });
+}
+/* 毎秒の更新では描き直さず、買えるかどうかだけ変える(押している・選んでいるボタンを作り直さない。値段は買ったときだけ変わる) */
+function clkRefreshShop() {
+  document.querySelectorAll("#clk-cols [data-clk-buy]").forEach(b => { b.disabled = clkState.bp < Number(b.dataset.clkPrice); });
+  document.querySelectorAll("#clk-cols [data-clk-item]").forEach(row => {
+    const first = row.querySelector('[data-clk-n="1"]');
+    row.classList.toggle("poor", !!first && first.disabled);
+  });
+}
+function clkCond(a) {
+  return fmt("clicker.cond." + a.stat, { n: clkNum(a.goal), item: a.item ? clkItemName(a.item) : "" });
+}
+/* hidden の実績は取るまで出さない(数にも入れない。取った瞬間に知らせと一緒に一覧へ出る) */
+function renderClkAch() {
+  const all = clkTable.achievements.filter(a => !a.hidden || clkState.done.includes(a.id));
+  $("#clk-ach-count").textContent = fmt("clicker.count", { n: all.filter(a => clkState.done.includes(a.id)).length, all: all.length });
+  $("#clk-ach").innerHTML = all.map(a => {
+    const done = clkState.done.includes(a.id);
+    return `<li class="${done ? "done" : ""}"><span class="clk-mark" aria-label="${esc(t(done ? "clicker.mark.done" : "clicker.mark.todo"))}">${done ? "✓" : "・"}</span>
+      <span><b>${esc(t("clicker.ach." + a.id))}</b> — ${esc(clkCond(a))}</span></li>`;
+  }).join("");
+}
+function renderClkReset() {
+  const armed = clkArming.is("reset");
+  $("#clk-reset").classList.toggle("armed", armed);
+  $("#clk-reset").textContent = t(armed ? "clicker.reset.confirm" : "clicker.reset");
+}
+/* フォーマの欄: 本数と倍率・いま刺すと何本(無ければ次の1本までの残り)・ボタン */
+function renderClkForma() {
+  const f = clkTable && clkTable.forma, box = $("#clk-forma-box");
+  box.hidden = !f || !clkState;
+  if (box.hidden) return;
+  const gain = clkFormaGain(), armed = clkArming.is("forma");
+  $("#clk-forma-info").textContent = fmt("clicker.forma.info", { n: clkState.forma, x: clkMult().toFixed(1) });
+  $("#clk-forma-gain").textContent = gain >= 1 ? fmt("clicker.forma.gain", { n: gain }) : fmt("clicker.forma.left", { n: clkNum(clkFormaLeft()) });
+  $("#clk-forma").disabled = gain < 1;
+  $("#clk-forma").classList.toggle("armed", armed);
+  $("#clk-forma").textContent = t(armed ? "clicker.forma.confirm" : "clicker.forma.btn");
+  $("#clk-forma-note").textContent = fmt("clicker.forma.note", { pct: Math.round(f.bonus * 100) });
+}
+const renderClkArms = () => { renderClkReset(); renderClkForma(); };
+function renderClicker() {
+  applyViewText("clicker");
+  renderClkArms();
+  if (!clkTable || !clkState) return;
+  renderClkStats(); renderClkShop(); renderClkAch();
+}
+async function loadClicker() {
+  renderClicker();
+  if (!clkTable) {
+    try { clkTable = await api("/api/clicker"); } catch (e) { $("#clk-err").textContent = e.message; return; }
+    $("#clk-err").textContent = "";
+  }
+  if (!clkState) clkState = clkLoadState();
+  const away = clkCatchUp();
+  clkCheckAch(away >= 1 ? fmt("clicker.away", { n: clkNum(away) }) : "");
+  clkSave();
+  renderClicker();
+}
+$("#clk-bp").addEventListener("click", clkClick);
+$("#clk-forma").addEventListener("click", clkForma);
+$("#clk-cols").addEventListener("click", e => {
+  const b = e.target.closest("[data-clk-buy]");
+  if (b) clkBuy(b.dataset.clkBuy, Number(b.dataset.clkN));
+});
+$("#clk-reset").addEventListener("click", () => {
+  if (!clkArming.press("reset")) return;
+  clkState = clkBlank();
+  clkSave();
+  clkToast("");
+  renderClicker();
+});
+loaders.clicker = loadClicker;
+relabel.clicker = renderClicker;
+everySecond.clicker = clkTick;

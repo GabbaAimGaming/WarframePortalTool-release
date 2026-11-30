@@ -21,10 +21,11 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
-from wfp.core.errors import TextFailure
+from wfp.core.errors import TextError, TextFailure
 from wfp.core.i18n import txt
 from wfp.core.log import say
-from wfp.core.const import USERDB_BACKUP_FILE, USERDB_BACKUP_INTERVAL, USERDB_FILE, USERDB_SCHEMA_VERSION, USERDB_TIMEOUT
+from wfp.core.const import (USERDATA_EXPORT_SKIP, USERDATA_FORMAT, USERDATA_FORMAT_VERSION, USERDATA_PRE_IMPORT, USERDB_BACKUP_FILE,
+                            USERDB_BACKUP_INTERVAL, USERDB_FILE, USERDB_SCHEMA_VERSION, USERDB_TIMEOUT)
 
 # 利用者データの種類 → 保存の形。前のファイルは <種類>.json
 #   ids:   id の集合(テーブル id_sets)          ranks: 名前 → 整数(ranks)
@@ -275,6 +276,11 @@ def legacy_value(f: Path, kind: str):
         raw = json.loads(f.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         return None
+    return shape_value(raw, kind)
+
+
+def shape_value(raw, kind: str):
+    """前の JSON の形(種類の値)を検査してそろえる。形が違えば None(前の JSON の取り込み・利用者データの取り込みで共通)"""
     shape = USER_KINDS[kind]
     if not isinstance(raw, _SHAPE_TYPES[shape]):
         return None
@@ -431,6 +437,65 @@ def export_json(out: Path, sources: list[Path]) -> list[str]:
         (out / f"{kind}.json").write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding="utf-8")
         written.append(kind)
     return written
+
+
+def export_kinds() -> list[str]:
+    """書き出す・取り込む種類(USER_KINDS の順。USERDATA_EXPORT_SKIP を除く)"""
+    return [kind for kind in USER_KINDS if kind not in USERDATA_EXPORT_SKIP]
+
+
+def export_doc(d: Path, app: str, now: datetime | None = None) -> dict:
+    """利用者データを1つの JSON の中身にする({format, version, app, exported, kinds})。値の形は前の <種類>.json と同じ。
+    空の種類も入れる(取り込むと空に置き換わる)"""
+    kinds = {}
+    with reading(d) as conn:
+        for kind in export_kinds():
+            value = read_rows(conn, kind)
+            kinds[kind] = sorted(value) if isinstance(value, set) else value
+    stamp = (now or datetime.now()).astimezone().isoformat(timespec="seconds")
+    return {"format": USERDATA_FORMAT, "version": USERDATA_FORMAT_VERSION, "app": app, "exported": stamp, "kinds": kinds}
+
+
+def parse_doc(doc) -> tuple[dict, list[str]]:
+    """取り込む JSON の中身を検査する → ({種類: そろえた値}, 飛ばした種類)。形が違う(印・版・kinds)なら TextError。
+    知らない種類・書き出さない種類・値の形が違う種類は飛ばす。None の値(空の文書)は飛ばさずに空として置き換える"""
+    if not isinstance(doc, dict) or doc.get("format") != USERDATA_FORMAT or not isinstance(doc.get("kinds"), dict):
+        raise TextError(txt("err.userdata.format"))
+    if doc.get("version") != USERDATA_FORMAT_VERSION:
+        raise TextError(txt("err.userdata.version", v=str(doc.get("version"))))
+    values, skipped = {}, []
+    for kind, raw in doc["kinds"].items():
+        if kind not in export_kinds():
+            skipped.append(str(kind))
+        elif raw is None and USER_KINDS[kind] == "doc":
+            values[kind] = None
+        elif (value := shape_value(raw, kind)) is None:
+            skipped.append(kind)
+        else:
+            values[kind] = value
+    return values, skipped
+
+
+def _clear_doc(conn: sqlite3.Connection, kind: str) -> None:
+    conn.execute("DELETE FROM docs WHERE doc_key = ?", (kind,))
+
+
+def import_doc(d: Path, doc, now: datetime | None = None) -> dict:
+    """利用者データを取り込む: 検査(parse_doc)→ 今の本体を USERDATA_PRE_IMPORT に控える → 入っている種類だけを1つの
+    トランザクションで置き換える(入っていない種類はそのまま)。戻り値は {kinds: [置き換えた種類], skipped, backup: 控えの名前}"""
+    values, skipped = parse_doc(doc)
+    if not values:
+        raise TextError(txt("err.userdata.empty"))
+    path = ready(d)
+    backup = free_name(d / USERDATA_PRE_IMPORT.format(stamp=(now or datetime.now()).strftime("%Y%m%d-%H%M%S")))
+    copy_db(path, backup)
+    with writing(d) as conn:
+        for kind, value in values.items():
+            if value is None:
+                _clear_doc(conn, kind)
+            else:
+                write_rows(conn, kind, value)
+    return {"kinds": list(values), "skipped": skipped, "backup": backup.name}
 
 
 def _read_quietly(path: Path, kind: str):

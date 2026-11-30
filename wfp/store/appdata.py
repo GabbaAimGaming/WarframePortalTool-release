@@ -32,6 +32,7 @@ BUNDLED: dict[str, tuple[str, str | None]] = {
     "riven": ("riven", const.RIVEN_WORDS_FILE),          # Riven の画像の読み取りの効果名(wfportal_rivenscan)
     "primes": ("primes", None),                          # Prime Access の回・フレームの実装順(core.primes)
     "ocr": ("ocr", const.OCR_RUNTIME_FILE),              # 高精度の文字認識の部品の表(wfp.ocr.runtime)
+    "clicker": ("clicker", const.CLICKER_FILE),         # 隠しページのクリッカーの商品と実績(core.clicker)
 }
 
 
@@ -222,3 +223,10 @@ def read_qa_icon(set_id: str, name: str, src: Path | None = None) -> bytes | Non
 def read_riven_words(name: str | None = None, src: Path | None = None) -> object | None:
     return read_bundled("riven", name, riven_dir() if src is None else src)
 
+
+def clicker_dir() -> Path:
+    return bundled_dir("clicker")
+
+
+def read_clicker(name: str | None = None, src: Path | None = None) -> object | None:
+    return read_bundled("clicker", name, clicker_dir() if src is None else src)

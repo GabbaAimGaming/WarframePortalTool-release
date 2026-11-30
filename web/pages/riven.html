@@ -74,7 +74,7 @@ async function updateRivensOnly(btn, log) {
   btn.disabled = true; const label = btn.textContent; btn.textContent = t("riv.fetching");
   log.hidden = false; log.textContent = t("riv.fetching.log");
   try {
-    const r = await api("/api/update-rivens", { method: "POST", body: {} });
+    const r = await whileFront(() => api("/api/update-rivens", { method: "POST", body: {} }));
     showLog(log, r);
     if (r.ok) { rivens = null; if (!$("#view-riven").hidden) await loaders.riven(); }
   } catch (e) { log.textContent = e.message; }

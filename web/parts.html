@@ -258,9 +258,13 @@ function createArming(draw) {
 function saveCsv(file_base, head, rows) {
   const cell = val => `"${String(val ?? "").replace(/"/g, '""')}"`;
   const text = [head, ...rows].map(row => row.map(cell).join(",")).join("\r\n");
+  saveFile(`${file_base}_${new Date().toISOString().slice(0, 10)}.csv`, "\ufeff" + text, "text/csv");
+}
+/* 文字のファイルを保存する(ブラウザのダウンロード。CSV・利用者データの書き出しで共用) */
+function saveFile(name, text, type) {
   const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob(["\ufeff" + text], { type: "text/csv" }));
-  link.download = `${file_base}_${new Date().toISOString().slice(0, 10)}.csv`;
+  link.href = URL.createObjectURL(new Blob([text], { type }));
+  link.download = name;
   link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 2000);
 }
 
@@ -295,6 +299,7 @@ const ocrReason = info => (info.reason ? renderTxt(info.reason) : t("err.ocr.non
 let ocrInfo = null;
 async function loadOcrInfo() {
   if (ocrInfo) return ocrInfo;
+  if (!hasFeature("ocr")) return (ocrInfo = { available: false, reason: null });  // その版に文字認識が無い(API も無い)
   try { ocrInfo = await api("/api/ocr-info"); } catch (e) { ocrInfo = { available: false, reason: e.message }; }
   return ocrInfo;
 }
@@ -531,3 +536,31 @@ const appModal = (() => {
   function close() { if (dlg && dlg.open) dlg.close(""); }
   return { show, close };
 })();
+
+/* ---------- 前面のまま待つ取得(タブレット版だけ = 機能 update_foreground。2026-11-30) ----------
+   端末は裏に回したアプリの通信を止めるので、タブレット版(Worker の同期 XHR)は取得に失敗することがある(失敗した分は前回取得分を使う)。
+   task(Promise を返す関数)のあいだに画面が隠れたら、終わったあとで「前面のままもう一度」の小窓を出す。結果・例外は task のまま返す */
+async function whileFront(task) {
+  if (!hasFeature("update_foreground")) return task();
+  let went_back = document.hidden;
+  const mark_hidden = () => { if (document.hidden) went_back = true; };
+  document.addEventListener("visibilitychange", mark_hidden);
+  try {
+    return await task();
+  } finally {
+    document.removeEventListener("visibilitychange", mark_hidden);
+    if (went_back) appModal.show({ lines: [{ text: t("upd.bg.lost") }, { text: t("upd.bg.retry") }], buttons: [{ label: t("dlg.ok"), value: "ok" }] });
+  }
+}
+
+/* ---------- 中に別の画面を入れる iframe(シミュレータ。2026-11-29) ----------
+   openFrame(frame, url) で中身を読み込む。動かしている側が window.wfpHost.openFrame を用意していれば、そちらに任せる
+   (タブレット版: iframe の読み込みはサーバーに届かないので、HTML を取って srcdoc に入れる。tablet/index.html)。
+   無ければ src を入れるだけ(PC 版)。一度開いたかは frameOpened(frame) */
+function openFrame(frame, url) {
+  frame.dataset.opened = "1";
+  const host = window.wfpHost;
+  if (host && typeof host.openFrame === "function") host.openFrame(frame, url);
+  else frame.setAttribute("src", url);
+}
+const frameOpened = frame => frame.dataset.opened === "1";

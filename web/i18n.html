@@ -28,6 +28,15 @@ const pref = {
    - mastery.cat.<キー>: マスター一覧・パーツ検索のカテゴリー(キーは wfp/core/common.py の MASTERY_CATS)
    - 表示名の表(planet. mode. rarity. src.cat. mod.type. arcane.cat. baro.kind. など)の日本語は wfp/core/common.py の JA_TABLES と同じにする(テストで確認) */
 const I18N = /* I18N:DATA */ {};
+/* その版で出す機能(wfp/core/const の UI_FEATURES。組み立てるとき pages.py が下の目印(FEATURES:DATA)に差し込む)。
+   マークアップの data-feature="<機能>" は、出さない機能なら applyFeatures で隠す(要素は残すので、スクリプトから探してもよい) */
+const FEATURES = /* FEATURES:DATA */ [];
+const hasFeature = name => FEATURES.includes(name);
+function applyFeatures(root) {
+  root.querySelectorAll("[data-feature]").forEach(el => {
+    if (!hasFeature(el.dataset.feature)) el.style.setProperty("display", "none", "important");
+  });
+}
 let lang = "ja";
 function t(key) {
   const own = I18N[lang] && I18N[lang][key];

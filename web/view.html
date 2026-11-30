@@ -109,12 +109,23 @@ header::after {
 .brand h1 { margin: 0; font-size: 18px; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; }
 .brand small { color: var(--mute); letter-spacing: .08em; }
 .brand .ver { font-size: 12px; opacity: .8; font-variant-numeric: tabular-nums; }
+/* 先頭へ戻るボタン(ロゴの右上。ctrl.html の setupToTop。スクロールしたときだけ出す。隠すときも場所は取ったままにしてヘッダーを動かさない) */
+.to-top {
+  align-self: flex-start; flex: none; width: 26px; height: 26px; padding: 0; border-radius: 50%; cursor: pointer;
+  border: 1px solid var(--accent); background: var(--secondary); color: var(--accent); font-size: 11px; line-height: 1;
+  visibility: hidden; opacity: 0; transition: opacity .15s, visibility .15s;
+}
+.to-top.shown { visibility: visible; opacity: 1; }
+.to-top:hover { background: var(--accent); color: var(--bg); }
 .spacer { flex: 1; }
 .pill {
   font-size: 12px; padding: 3px 10px; border: 1px solid var(--line); background: transparent;
   color: var(--on-secondary); opacity: .85; font-variant-numeric: tabular-nums;
 }
 .pill.warn { color: var(--danger); border-color: var(--danger); opacity: 1; }
+/* オフラインの札(ヘッダーの右端。見た目は .pill.warn。ctrl.html の setupOfflineBadge) */
+.offline-badge { font-weight: 700; white-space: nowrap; }
+.offline-badge[hidden] { display: none; }
 /* ヘッダー右上の ToDo のボタンと小窓(web/parts.html の todoFloat)。小窓はヘッダーの下に重ねる(レイアウトは動かさない) */
 .todo-btn { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .todo-btn[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); opacity: 1; }
@@ -188,6 +199,9 @@ nav .nav-cat.has-current::before { border-left-color: var(--primary-bg); }
 nav .nav-items { display: flex; flex-direction: column; gap: 6px; padding-left: 12px; }
 nav .nav-items[hidden] { display: none; }
 nav button .nav-icon { width: 18px; height: 18px; vertical-align: -4px; margin-right: 6px; }
+/* メニューの引き出し(狭い画面だけ。下の @media)。広い画面では入れ物を消して nav をそのまま左の列にし、☰ のボタンと引き出しの中の部品の置き場は出さない */
+.nav-drawer { display: contents; }
+.nav-tools, .nav-toggle { display: none; }
 
 main { background: var(--panel); border: 1px solid var(--line); padding: 20px 22px 44px; min-height: 0; min-width: 0; overflow-y: auto; }  /* 下の余白は右下の非公式表記のぶん。スクロールの戻しは ctrl.html の scrollView */
 main h2 { margin: 0 0 4px; font-size: 18px; }
@@ -301,9 +315,10 @@ td.num, th.num { text-align: right; }
 .FC_INFESTATION { --fac: var(--rar-legendary); }
 /* 仲裁: 開催中の行を目立たせる。敵グループの色は侵略サイクルの .inv-fac / .FC_* を使う(表に色が無い勢力は文字の色) */
 #arb-out tr.now > td { background: var(--panel-2); font-weight: 700; }
-/* 目立たせる仲裁(防衛・耐久 かつ 感染体。条件は Python の ARBY_PICK): 開催中はオレンジ・まだの枠はクリーム */
-#arb-out tr.pick > td { background: #fbf3d9; }
-#arb-out tr.pick.now > td { background: #f8c88a; }
+/* 目立たせる仲裁(防衛・耐久 かつ 感染体。条件は Python の ARBY_PICK): 金色(--rar-rare)を地に混ぜる。開催中は濃く・まだの枠は薄く。
+   色は直書きしない(ダークモードで明るい地に明るい文字になって読めなかった。2026-11-29)。color-mix が使えないブラウザは --panel-2 */
+#arb-out tr.pick > td { background: var(--panel-2); background: color-mix(in srgb, var(--rar-rare) 18%, var(--panel)); }
+#arb-out tr.pick.now > td { background: var(--panel-2); background: color-mix(in srgb, var(--rar-rare) 38%, var(--panel)); }
 #arb-out .arb-left { display: block; font-size: 12px; font-weight: 400; color: var(--accent); }
 .inv-bar { display: flex; height: 8px; background: var(--panel-2); border: 1px solid var(--line); }
 .inv-bar > i { display: block; background: var(--fac, var(--accent)); }
@@ -602,16 +617,36 @@ dialog#lightbox img { display: block; max-width: 96vw; max-height: calc(96vh - 4
 @media (max-width: 760px) {
   /* 狭い画面: これまでどおりページ全体でスクロールし、ヘッダーだけ上に残す */
   .app { height: auto; min-height: 100%; overflow: visible; padding-bottom: 28px; }
-  header { position: sticky; top: 0; z-index: 10; }
+  /* 張り付くのはページの上のヘッダーだけ(カードの見出しも <header> なので要素名だけで書かない。2026-11-29) */
+  .app > header { position: sticky; top: 0; z-index: 10; }
   .body { grid-template-columns: minmax(0, 1fr); padding: 12px 16px 20px; }
   nav, main { overflow: visible; }
-  nav { flex-direction: row; flex-wrap: wrap; }
+  /* メニューは ☰ で開く引き出しにしまう(2026-11-29 利用者の指定)。開いたらヘッダーのすぐ下から画面の下まで全幅で重ね、中でスクロールする。
+     ヘッダーの高さは --head-h(ctrl.html の trackHeadHeight)。下の表示画面が透けないように地を塗り、引っぱっても後ろのページを動かさない */
+  .nav-toggle {
+    display: inline-flex; align-items: center; justify-content: center; flex: none; width: 34px; height: 34px; padding: 0; cursor: pointer;
+    border: 1px solid var(--line); background: transparent; color: var(--on-secondary); font-size: 18px; line-height: 1;
+  }
+  .nav-toggle[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
+  .nav-drawer {
+    display: none; position: fixed; top: var(--head-h, 0px); left: 0; right: 0; bottom: 0; z-index: 9;
+    overflow-y: auto; overscroll-behavior: contain; background: var(--bg); padding: 12px 16px 48px;
+  }
+  .app.nav-open .nav-drawer { display: block; }
+  html:has(.app.nav-open) { overflow: hidden; }
+  /* 言語・β版の切り替え(web/menu.html の placeNavTools がヘッダーから移す)。地がヘッダーと違うので文字の色を変える */
+  .nav-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .nav-tools .beta-sw, .nav-tools .lang-sw button { color: var(--ink); }
+  .nav-tools .lang-sw button[aria-pressed="true"] { color: var(--accent); }
   nav .label { display: none; }
-  nav button { flex: 1 1 130px; }
+  nav button { padding: 12px 14px; }
   nav button .sub { display: none; }
-  /* 狭い画面: カテゴリと単独ボタンを横に並べ、開いたカテゴリの項目はその下の行に出す */
-  nav .nav-group { display: contents; }
-  nav .nav-items { order: 1; flex: 1 1 100%; flex-direction: row; flex-wrap: wrap; padding-left: 0; }
+  /* 開いたカテゴリーと中の項目を見分けられるように(2026-11-29 利用者の指定): 開いたカテゴリーはアクセントの色。
+     中の項目(小メニュー)は字下げして左にアクセントの線を引き、大メニューではないことが分かるように少し小さく暗い地にする */
+  nav .nav-cat[aria-expanded="true"] { background: var(--panel-2); border-color: var(--accent); color: var(--accent); }
+  nav .nav-cat[aria-expanded="true"]::before { border-left-color: var(--accent); }
+  nav .nav-items { margin-left: 18px; padding: 2px 0 6px 10px; border-left: 2px solid var(--accent); }
+  nav .nav-items button { background: var(--bg); border-left-color: var(--accent); padding: 9px 12px; font-size: 14px; }
   main { padding: 16px; min-height: 60vh; }
   .tips { grid-template-columns: minmax(0, 1fr); }
   .tips-toc { position: static; max-height: 40vh; }
@@ -630,6 +665,8 @@ dialog#lightbox img { display: block; max-width: 96vw; max-height: calc(96vh - 4
 .guide-h + .cards { margin-top: 8px; }
 .card .guide-text { padding: 12px 14px; margin: 0; white-space: pre-line; }
 .card .guide-go { margin-left: auto; padding: 2px 12px; }
+/* 設計図のアイコン(隠しページのクリッカー。トップの左下の入口とクリッカーの押すボタンで共用。絵は自前の SVG) */
+.bp-icon { display: inline-block; width: 1em; height: 1em; background: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"%3E%3Cpath d="M10 8h36l8 8v40H10z" fill="%232f6db5" stroke="%23cfe4ff" stroke-width="2"/%3E%3Cpath d="M46 8v8h8" fill="%235b93d6" stroke="%23cfe4ff" stroke-width="2"/%3E%3Cpath d="M10 20h44M10 32h44M10 44h44M22 8v48M34 8v48" stroke="%235b93d6" stroke-width="1"/%3E%3Cpath d="M32 18l10 8-4 18H26l-4-18z" fill="none" stroke="%23ffffff" stroke-width="2.5" stroke-linejoin="round"/%3E%3Ccircle cx="32" cy="30" r="3" fill="%23ffffff"/%3E%3C/svg%3E') center / contain no-repeat; vertical-align: middle; }
 /* クエスト一覧: 前提の札(完了は薄く、未完了は枠を強く)。札を押すとその行へ移る */
 .qs-req { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
 .qs-chip { font: inherit; font-size: 12px; padding: 0 6px; border: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer; white-space: nowrap; }

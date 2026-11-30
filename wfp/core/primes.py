@@ -4,7 +4,8 @@
 - ゲージ: いま入手できる Prime Access の回(古い順。出てからの月数と、並び順で決める色の段階)
 - Prime Resurgence: いま交換できるレリックの中身から逆算した回
 - 実装順の小窓: フレームごとに Prime 化したか
-を作る。表示名は付けない(状態・記号はキー。名前は ja / en の両方)。日付は年月だけ(日は持たない)。
+を作る。表示名は付けない(状態・記号はキー。名前は ja / en の両方)。回の日付は年月だけ(日は持たない)。
+次の回だけは、全体の項目 next_release(日付)が来るまで出さない(先に足した回が、まだ出ている回を押し出さないように)。
 
 Vault 入りの判定は drops/tables の Vault を使う。ゲージは Prime Resurgence に左右されないように、Resurgence を渡さない
 Vault で判定する(交換できる間も、レリックがドロップしないものは Vault 入り)。
@@ -14,8 +15,8 @@ from __future__ import annotations
 import re
 from datetime import date
 
-from wfp.core.const import (PRIME_ACTIVE_MAX, PRIME_MARKS, PRIME_MONTH_RE, PRIME_MONTHS, PRIME_RELEASE_LISTS,
-                            PRIME_STATES, PRIME_WORD)
+from wfp.core.const import (PRIME_ACTIVE_MAX, PRIME_DATE_RE, PRIME_MARKS, PRIME_MONTH_RE, PRIME_MONTHS, PRIME_NEXT_KEY,
+                            PRIME_RELEASE_LISTS, PRIME_STATES, PRIME_WORD)
 from wfp.core.names import Names, item_key
 from wfp.drops.tables import Resurgence, Sources, Vault
 
@@ -53,6 +54,17 @@ def load_order(raw: object) -> list[dict]:
         if isinstance(rows, list) else []
 
 
+def load_next_release(raw: object) -> date | None:
+    """release.json の一番上の next_release(次の回の日)。無い・形が違う・無い日付(2 月 30 日など)なら None"""
+    text = _text(raw.get(PRIME_NEXT_KEY)) if isinstance(raw, dict) else ""
+    if not re.match(PRIME_DATE_RE, text):
+        return None
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        return None
+
+
 # ---- 月 ----
 
 def month_index(month: str) -> int:
@@ -64,6 +76,13 @@ def month_index(month: str) -> int:
 def months_since(month: str, today: date) -> int:
     """出てから今月までの月数(今月に出たものは 0。先の月はマイナス)"""
     return today.year * 12 + today.month - 1 - month_index(month)
+
+
+def is_released(rel: dict, today: date, next_release: date | None = None) -> bool:
+    """回がもう出たか。先の月はまだ。next_release と同じ月の回は、その日(当日を含む)が来るまでまだ"""
+    if months_since(rel["month"], today) < 0:
+        return False
+    return next_release is None or rel["month"] != next_release.strftime("%Y-%m") or today >= next_release
 
 
 # ---- レリックの中身 ----
@@ -128,14 +147,16 @@ def gauge_level(index: int, count: int) -> float:
     return 1.0 if count <= 1 else round(1 - index / (count - 1), 4)
 
 
-def gauge_rows(releases: list[dict], today: date, parts: dict[str, set[str]], vault: Vault, names: Names) -> list[dict]:
-    """ゲージの行(古い順)。今月以前に出て、レリックから出て、Vault 入りしていない回の新しい方から PRIME_ACTIVE_MAX 件。
+def gauge_rows(releases: list[dict], today: date, parts: dict[str, set[str]], vault: Vault, names: Names,
+               next_release: date | None = None) -> list[dict]:
+    """ゲージの行(古い順)。もう出て(is_released)、レリックから出て、Vault 入りしていない回の新しい方から PRIME_ACTIVE_MAX 件。
+    次の回が出た日に、いちばん古い行が押し出される。
 
     行: {month, frames, weapons, months(出てからの月数), blocks(塗るマスの数), state(PRIME_STATES), level(色の段階)}
     """
     picked = []
     for rel in releases:
-        if rel["no_relic"] or months_since(rel["month"], today) < 0:
+        if rel["no_relic"] or not is_released(rel, today, next_release):
             continue
         if (state := release_state(rel, parts, vault)) is not None:
             months = months_since(rel["month"], today)
@@ -157,19 +178,20 @@ def resurgence_rows(releases: list[dict], resurgence: Resurgence, relics: dict[s
             "rows": rows}
 
 
-def order_mark(frame: str, releases: list[dict], today: date) -> str:
-    """フレームが Prime 化したか(PRIME_MARKS)。Prime の回が no_relic なら locked"""
+def order_mark(frame: str, releases: list[dict], today: date, next_release: date | None = None) -> str:
+    """フレームが Prime 化したか(PRIME_MARKS)。Prime の回が no_relic なら locked。まだ出ていない回は none"""
     prime = item_key(f"{frame} {PRIME_WORD}")
     for rel in releases:
-        if prime in {item_key(n) for n in rel["frames"]} and months_since(rel["month"], today) >= 0:
+        if prime in {item_key(n) for n in rel["frames"]} and is_released(rel, today, next_release):
             return _LOCKED if rel["no_relic"] else _DONE
     return _NONE
 
 
-def order_rows(order: list[dict], releases: list[dict], today: date, names: Names) -> list[dict]:
+def order_rows(order: list[dict], releases: list[dict], today: date, names: Names,
+               next_release: date | None = None) -> list[dict]:
     """実装順の小窓の行(並びのまま)。行: {no, frame: {en, ja}, mark(PRIME_MARKS)}"""
-    return [{"no": row["no"], "frame": _named(names, row["frame"]), "mark": order_mark(row["frame"], releases, today)}
-            for row in order]
+    return [{"no": row["no"], "frame": _named(names, row["frame"]),
+             "mark": order_mark(row["frame"], releases, today, next_release)} for row in order]
 
 
 def unknown_names(releases: list[dict], order: list[dict], names: Names) -> list[str]:
@@ -182,11 +204,12 @@ def primes_view(release_raw: object, order_raw: object, *, relics: dict, vault: 
                 names: Names, names_loaded: bool, today: date, now: float) -> dict:
     """ページの中身。{months(ゲージのマスの数), as_of, gauge, resurgence, order, ready(Vault の判定ができたか), unknown}"""
     releases, order = load_releases(release_raw), load_order(order_raw)
+    next_release = load_next_release(release_raw)
     as_of = _text(release_raw.get("as_of")) if isinstance(release_raw, dict) else ""
     return {"months": PRIME_MONTHS, "as_of": as_of, "ready": vault.ready,
-            "gauge": gauge_rows(releases, today, relics["parts"], vault, names),
+            "gauge": gauge_rows(releases, today, relics["parts"], vault, names, next_release),
             "resurgence": resurgence_rows(releases, resurgence, relics["relics"], names, now),
-            "order": order_rows(order, releases, today, names),
+            "order": order_rows(order, releases, today, names, next_release),
             "unknown": unknown_names(releases, order, names) if names_loaded else []}
 
 
@@ -250,7 +273,22 @@ def check_primes(release_raw: object, order_raw: object) -> list[str]:
         problems += _check_release(row, f"release {i}件目", seen, last)
         last = _text(row.get("month")) if isinstance(row, dict) else last
     order = order_raw.get("frames") if isinstance(order_raw, dict) else None
-    return problems + _check_order(order) + _check_frames_in_order(load_releases(release_raw), load_order(order_raw))
+    releases = load_releases(release_raw)
+    return problems + _check_next_release(release_raw, releases) + _check_order(order) \
+        + _check_frames_in_order(releases, load_order(order_raw))
+
+
+def _check_next_release(release_raw: dict, releases: list[dict]) -> list[str]:
+    """next_release(任意)の検査。形・日付として正しいか、その月の回が releases にあるか(過ぎていても落とさない)"""
+    if PRIME_NEXT_KEY not in release_raw:
+        return []
+    next_release = load_next_release(release_raw)
+    if next_release is None:
+        return [f"release: {PRIME_NEXT_KEY} が YYYY-MM-DD の日付ではない"]
+    month = next_release.strftime("%Y-%m")
+    if all(rel["month"] != month for rel in releases):
+        return [f"release: {PRIME_NEXT_KEY} の月({month})の回が releases に無い"]
+    return []
 
 
 def _check_frames_in_order(releases: list[dict], order: list[dict]) -> list[str]:

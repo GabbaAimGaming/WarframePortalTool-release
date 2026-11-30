@@ -10,9 +10,16 @@
       </section>
 <!-- PART:script -->
 /* ---------- ページ説明 ---------- */
+/* その版に機能があるときだけ説明に足す文(ページの id → 機能。文は guide.<id>.<機能>。機能は wfp/core/const の UI_FEATURES) */
+const GUIDE_FEATURE_NOTES = { update: ["offline_badge"] };
+/** ページの説明の文(版の機能の文を後ろに足す) */
+function guideText(id) {
+  const notes = (GUIDE_FEATURE_NOTES[id] || []).filter(hasFeature).map(f => t(`guide.${id}.${f}`));
+  return [t("guide." + id), ...notes].join("\n");
+}
 function renderGuide() {
   applyViewText("guide");
   $("#guide-list").innerHTML = menuSections().map(s => `<h3 class="guide-h">${esc(s.label)}</h3><div class="cards">${
-    s.items.filter(v => v !== "guide").map(v => `<div class="card"><header><b>${esc(t("page." + v))}</b>${betaTag(v)}<button type="button" class="btn ghost guide-go" data-go="${esc(v)}">${esc(t("guide.open"))}</button></header><p class="guide-text">${esc(t("guide." + v))}</p></div>`).join("")}</div>`).join("");
+    s.items.filter(v => v !== "guide").map(v => `<div class="card"><header><b>${esc(t("page." + v))}</b>${betaTag(v)}<button type="button" class="btn ghost guide-go" data-go="${esc(v)}">${esc(t("guide.open"))}</button></header><p class="guide-text">${esc(guideText(v))}</p></div>`).join("")}</div>`).join("");
 }
 loaders.guide = relabel.guide = renderGuide;

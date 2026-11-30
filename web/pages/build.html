@@ -5,7 +5,7 @@
       <!-- ビルド -->
       <section id="view-build" hidden>
         <h2 data-i18n="b.title">ビルド</h2>
-        <p class="lead" data-i18n="b.lead">フレーム・武器のビルドを登録して管理します(この PC に保存)。</p>
+        <p class="lead" data-i18n="b.lead">フレーム・武器のビルドを登録して管理します(この端末に保存)。</p>
         <details id="build-form-wrap" open>
           <summary id="build-form-title">ビルドを追加</summary>
           <form id="build-form">
@@ -42,9 +42,9 @@
               <span class="mini" id="b-drop-help" data-i18n="b.drop.help">大きい画像(4MB超)は保存前に縮小します。保存ボタンを押すと登録されます。</span>
               <input type="file" id="b-file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden>
               <div class="thumbs" id="b-thumbs"></div>
-              <div class="row" style="margin-top:8px"><button type="button" class="btn ghost" id="b-analyze" hidden data-i18n="b.analyze">画像から読み取る(フレーム・MOD・フォーマ)</button>
+              <div class="row" style="margin-top:8px" data-feature="ocr"><button type="button" class="btn ghost" id="b-analyze" hidden data-i18n="b.analyze">画像から読み取る(フレーム・MOD・フォーマ)</button>
                 <span class="mini" id="b-ocr-note"></span></div>
-              <div class="ocr" id="b-ocr" hidden aria-live="polite"></div>
+              <div class="ocr" id="b-ocr" data-feature="ocr" hidden aria-live="polite"></div>
             </div>
             <div class="row"><button class="btn" type="submit" id="b-save" data-i18n="duviri.adjust.save">保存</button>
               <button class="btn ghost" type="button" id="b-cancel" hidden data-i18n="b.cancel">編集をやめる</button></div>
@@ -61,7 +61,7 @@
           <div class="lb-bar"><button class="btn ghost" id="lb-prev" type="button" data-i18n-aria="lb.prev" aria-label="前の画像">◀</button>
             <span id="lb-count"></span>
             <button class="btn ghost" id="lb-next" type="button" data-i18n-aria="lb.next" aria-label="次の画像">▶</button>
-            <a class="btn ghost" id="lb-open" target="_blank" rel="noopener" data-i18n="lb.open">原寸で開く</a>
+            <a class="btn ghost" id="lb-open" data-feature="image_open" target="_blank" rel="noopener" data-i18n="lb.open">原寸で開く</a>
             <button class="btn ghost" id="lb-close" type="button" data-i18n="lb.close">閉じる</button></div>
         </dialog>
       </section>

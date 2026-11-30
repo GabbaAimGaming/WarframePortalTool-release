@@ -41,7 +41,7 @@ WFCD_EXTRA = (
 EXPORT_GITHUB = "https://raw.githubusercontent.com/calamity-inc/warframe-public-export/senpai"
 
 
-EXPORT_BASE = "http://content.warframe.com/PublicExport"
+EXPORT_BASE = "https://content.warframe.com/PublicExport"
 
 
 # 取得元の名前(names.json・builder.json の source に入る。画面は I18N の export.src.<名前>)
@@ -400,6 +400,9 @@ PRIME_ACTIVE_MAX = 7                      # ゲージに出す回の上限(恒�
 PRIME_WORD = "Prime"                      # 部品の名前から Prime の本体の名前を取り出す語(例: Frost Prime Neuroptics Blueprint)
 PRIME_RELEASE_LISTS = ("frames", "weapons", "others")  # 回の中の名前の一覧
 PRIME_MONTH_RE = r"^\d{4}-(0[1-9]|1[0-2])$"
+# 次の Prime Access の日(release.json の一番上。任意・"YYYY-MM-DD")。その月の回は、この日(JST)が来るまで出さない
+PRIME_NEXT_KEY = "next_release"
+PRIME_DATE_RE = r"^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$"
 # ゲージの行の状態(画面は primes.state.<キー>)。unchecked = ドロップ表がそろわず Vault の判定ができない
 PRIME_STATES = ("available", "pending", "unchecked")
 # 実装順の小窓の記号(画面は primes.mark.<キー>)。done = Prime 化済み・none = 未・locked = Prime はあるが入手不可(no_relic)
@@ -826,7 +829,7 @@ PHASE_ALIASES = {"day": "day", "昼": "day", "night": "night", "夜": "night",
                  "warm": "warm", "温暖": "warm", "cold": "cold", "寒冷": "cold"}
 
 
-CYCLE_SOURCES = {"default": "基準時刻から計算", "worldstate": "公式データで同期", "manual": "手動で時刻合わせ"}
+CYCLE_SOURCES = {"default": "基準時刻から計算", "worldstate": "最新データで同期", "manual": "手動で時刻合わせ"}
 
 
 # デュヴィリサーキットのローテーション(data/duviri/ に同梱)。キー -> ローテーションのファイル名
@@ -907,6 +910,12 @@ USERDB_BACKUP_FILE = "userdata_backup.db"
 
 
 USERDB_SCHEMA_VERSION = 1      # テーブルの形の版(形を変えたら上げて、読み替えを足す)
+# 利用者データの書き出し・取り込み(2026-11-29。タブレット版のデータが消えたときの備え・PC 版とのデータの行き来。store/userdb の export_doc import_doc)
+USERDATA_FORMAT = "wfportal-userdata"  # 書き出す JSON の印
+USERDATA_FORMAT_VERSION = 1            # 書き出す JSON の形の版(種類の値の形は前の <種類>.json と同じ)
+USERDATA_EXPORT_SKIP = ("cycles", "ocr_prefs")  # 書き出さない・取り込まない種類(機械ごとの時計のずれとサイクルの基準・PC 版だけの設定)
+USERDATA_EXPORT_NAME = "wfportal_userdata_{stamp}.json"  # 書き出すファイルの名前(画面が保存するときの名前)
+USERDATA_PRE_IMPORT = "userdata_before_import_{stamp}.db"  # 取り込む前の控え(データ置き場)
 
 
 USERDB_BACKUP_INTERVAL = 600   # バックアップを確かめる間隔(秒)
@@ -960,8 +969,22 @@ WORLDSTATE_URLS = [
     "https://api.warframe.com/cdn/worldState.php",
     "https://content.warframe.com/dynamic/worldState.php",
 ]
-WORLDSTATE_COOLDOWN = 60          # 秒。前回の取得からこの間は取り直さない(CDN のキャッシュ max-age 60 と同じ)
+# WFCD(api.warframestat.us)が公式の World State を解析したもの(非公式)。CORS で読めるのでタブレット版はこれ、PC 版は公式がだめなときの予備。
+# 形が公式と違うので取り出しは fetch/worldstate の extract_wfcd。保存する worldstate.json の形は公式と同じにそろえる(2026-11-29 利用者の判断)
+WORLDSTATE_WFCD_URL = "https://api.warframestat.us/pc"
+# 取得元の並び (形式, URL)。上から試す。形式は "official"(公式の生データ)か "wfcd"
+WORLDSTATE_SOURCES = [*[("official", url) for url in WORLDSTATE_URLS], ("wfcd", WORLDSTATE_WFCD_URL)]
+WORLDSTATE_SOURCES_TABLET = [("wfcd", WORLDSTATE_WFCD_URL)]  # ブラウザの中からは公式が CORS で読めない(Project の claude/tablet_plan.md §9)
+WFCD_OSTRONS = "Ostrons"  # WFCD の syndicateMissions の syndicateKey。期限が公式の CetusSyndicate の Expiry と同じ
+# WFCD の勢力の表示名 -> 公式の勢力のキー(warframe-worldstate-data の factionsData.json の逆。表に無い名前はそのまま)
+WFCD_FACTIONS = {
+    "Corpus": "FC_CORPUS", "Corrupted": "FC_CORRUPTED", "Grineer": "FC_GRINEER", "Infested": "FC_INFESTATION",
+    "Orokin": "FC_OROKIN", "Sentient": "FC_SENTIENT", "Man in the Wall": "FC_MITW", "Narmer": "FC_NARMER",
+    "Scaldra": "FC_SCALDRA", "Techrot": "FC_TECHROT",
+}
+WORLDSTATE_COOLDOWN = 60         # 秒。前回の取得からこの間は取り直さない(CDN のキャッシュ max-age 60 と同じ)
 WORLDSTATE_CLOCK_TOLERANCE = 2.0  # 秒。Date ヘッダーは 1 秒単位なので、これ未満のずれは 0 とみなす
+TABLET_CLOCK_TIMEOUT = 10  # 秒。タブレット版が時計のずれを求めるときに自分の Pages へ送る HEAD の待ち時間(tablet/webnet の pages_clock)
 WORLDSTATE_FILE = "worldstate.json"  # 取り出した結果だけを保存する(取得した全文は保存しない)
 # Prime Resurgence(Varzia。World State の PrimeVaultTraders)の在庫のうちレリックの見分け方と、内部パスの読み替え。
 # 在庫は「/Lotus/StoreItems/Types/Game/Projections/T1VoidProjection…Bronze」の形で、Export(item_paths.json)は /StoreItems の無い形
@@ -1035,6 +1058,19 @@ OCR_RUNTIME_SITE = "site-packages"
 OCR_RUNTIME_MODELS = "models"
 OCR_RUNTIME_INSTALLED = "installed.json"
 OCR_RUNTIME_FILE = "runtime.json"          # data/ocr/runtime.json
+
+# 隠しページのクリッカー(2026-11-30。お遊び機能・PC 版だけ)。表は data/clicker/clicker.json(core/clicker が読む)
+CLICKER_FILE = "clicker.json"
+CLICKER_KINDS = ("click", "auto")  # 商品の種類: click = 1 回押したときに増える数 / auto = 毎秒ひとりでに増える数
+# 実績の条件: total = 累計で手に入れた数 / clicks = 押した回数 / bought = 買った商品の数(全部) / owned = その商品(item)を持つ数 /
+# rate = 毎秒の数 / forma = 刺したフォーマの数 / all_mods = MOD が全部半額になったら 1 / primes = Prime になったフレームの種類の数 /
+# all_primes = フレームが全部 Prime になったら 1(2026-11-30。all_* は商品を足しても目標を直さなくてよいように数でなく 1 で数える)
+CLICKER_STATS = ("total", "clicks", "bought", "owned", "rate", "forma", "all_mods", "primes", "all_primes")
+# Prime 化の設定の項目: at = Prime になる数(フレーム = auto の商品だけ) / mult = Prime のフレームの毎秒の数の倍率
+CLICKER_PRIME_KEYS = ("at", "mult")
+# フォーマを刺す(転生)の設定の項目: need = 1 本に要る今回の周回の累計 / power = 本数の曲がり方(本数 = (累計 ÷ need) ^ power の切り捨て) /
+# bonus = 1 本ごとに増える倍率(1 + bonus × 本数) / mod_cost = 半額にした MOD の値段の率(1 本ごとに mod の商品を並び順に1つずつ)
+CLICKER_FORMA_KEYS = ("need", "power", "bonus", "mod_cost")
 OCR_RUNTIME_MODULES = ("numpy", "PIL", "onnxruntime")  # 高精度エンジンに要るモジュール
 OCR_DOWNLOAD_TIMEOUT = 120
 NET_CHUNK_BYTES = 256 * 1024             # 大きなファイルを少しずつ読むときの1回の量(fetch/net の http_download)
@@ -1074,3 +1110,28 @@ TODO_FLOAT_KINDS = ("daily", "weekly")
 TODO_NAME_MAX = 80
 TODO_MAX = 200
 TODO_ID_BYTES = 6
+
+
+# 画面の版(PC 版・タブレット版)と、版ごとに出す機能(2026-11-29)。機能 → それを出す版。ここに無い機能・版の画面は組み立てない
+# (wfp/api/pages.py の ui_html・builder_html の edition)。画面は i18n.html の hasFeature で見て、マークアップの data-feature を隠す・
+# ページごとは web/menu.html の PAGE_FEATURES。出さない機能の API は、その版の経路にも入れない(tests/test_tablet_app の FeatureRoutesTest)
+EDITIONS = ("pc", "tablet")
+UI_FEATURES = {
+    "ocr": ("pc",),         # 文字認識: ゲーム画面の読み取り・ビルド画像の解析・Riven グレードの画像・データ更新の文字認識の欄
+    "app_update": ("pc",),  # ツールの手動の更新(データ更新のページ)
+    "tips": ("pc",),        # Tips のページ(tips/ のファイル)
+    "image_open": ("pc",),  # 画像を別のタブで開く(ビルドの画像の「原寸で開く」。タブレット版は blob の URL で開けない)
+    "install_hint": ("tablet",),  # トップの「ホーム画面に追加してね」(ブラウザにデータを消されにくくする案内)
+    "offline_badge": ("tablet",),  # オフラインのあいだヘッダーの右端に出す [Now Offline] と、ページ説明のデータ更新の注意(guide.update.offline)
+    "update_foreground": ("tablet",),  # 取得のあいだは前面のままにする案内と、裏に回ったときの小窓(端末が裏のアプリの通信を止める。parts.html の whileFront)
+    "browser_runtime": ("tablet",),  # ブラウザの中の Python(Pyodide)で動く版: データ更新の説明の取得元に World State(WFCD)と Pyodide のクレジット
+    "logo_fetch": ("pc",),  # データ更新の説明の「ロゴ素材も取得します」。出す版は EDITION_SETTINGS の logos と同じ(tests/test_edition)
+    "clicker": ("pc",),     # 隠しページのクリッカー(トップの左下のアイコンから。お遊び機能。2026-11-30)
+}
+# 版ごとの動きの設定(2026-11-30)。版 → 値。当てるのは core/edition の apply(タブレット版は tablet/app.py の boot から)。
+# 何も当てないときは pc の行と同じ動き(tests/test_edition)。版を足すときは EDITIONS と、ここに1行。項目を足すときは全部の版に足し、
+# 当てる先を core/edition の apply に足す。JS に触るもの(取得の出口・時計のずれの求め方)は版の入口が渡す(表に入れない)
+EDITION_SETTINGS = {
+    "pc": {"worldstate_sources": WORLDSTATE_SOURCES, "logos": True},
+    "tablet": {"worldstate_sources": WORLDSTATE_SOURCES_TABLET, "logos": False},  # 公式の World State とロゴ(Dropbox)は CORS で取れない
+}

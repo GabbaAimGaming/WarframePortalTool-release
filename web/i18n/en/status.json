@@ -3,5 +3,6 @@
   "status.nodata": "No data — fetch it from \"Data Update\"",
   "status.offline": "Cannot connect to the server",
   "status.broken": "Data is broken — fetch it again from \"Data Update\"",
-  "status.checking": "Checking data..."
+  "status.checking": "Checking data...",
+  "status.nowoffline": "[Now Offline]"
 }

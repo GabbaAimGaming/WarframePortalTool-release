@@ -9,6 +9,7 @@
         <dl class="kv" id="update-info"></dl>
         <div class="row"><button class="btn" id="update-btn" data-i18n="upd.btn">公式データを取得</button>
           <button class="btn ghost" id="update-riv-btn" type="button" data-i18n="upd.riv">Riven相場だけ取得</button></div>
+        <p class="note" id="update-fg" data-feature="update_foreground" data-i18n="upd.fg">取得のあいだはアプリを前面のままにしてください(裏に回すと端末が通信を止め、取得に失敗することがあります)。</p>
         <label class="chk"><input type="checkbox" id="update-plus"> <span data-i18n="upd.plus">シンジケート・クエスト報酬・商人の入手先も取得する(非公式の Export Plus)</span></label>
         <p class="note" data-i18n="upd.plus.note">calamity-inc/warframe-public-export-plus(ゲームのデータから作られた非公式のデータ)から取ります。設定は取得したときに覚え、次からも同じにします(コマンドの update も同じ設定に従います)。オフにして取得すると、前回取った分は消えます。</p>
         <h3 data-i18n="upd.vendors">入手先に出す商人</h3>
@@ -17,11 +18,13 @@
         <div class="upd-vendors" id="update-vendors"></div>
         <pre class="log" id="update-log" hidden></pre>
         <!-- ツールの手動の更新(起動時の自動更新と同じ wfportal_update.py。小窓は parts.html の appModal) -->
+        <div data-feature="app_update">
         <h3 data-i18n="appupd.title">ツールの更新</h3>
         <p class="lead" data-i18n="appupd.lead">起動したときのほかに、ここからも新しいバージョンがあるか確かめて更新できます。</p>
         <div class="row"><button class="btn ghost" id="appupd-btn" type="button" data-i18n="appupd.btn">最新バージョンがあるかチェックする</button></div>
+        </div>
         <!-- 文字認識のエンジン(β版の機能がオンのときだけ出す。renderOcrPanel) -->
-        <div id="ocr-panel" hidden>
+        <div id="ocr-panel" data-feature="ocr" hidden>
           <h3><span data-i18n="ocr.engine.title">文字認識</span> <span class="beta-tag" data-i18n="beta.tag">β</span></h3>
           <p class="lead" data-i18n="ocr.engine.lead">ゲーム画面・ビルド画像の読み取りに使う文字認識を選びます。高精度の文字認識(PP-OCRv6)は、部品(数十〜百数十 MB)を入れると使えます。</p>
           <dl class="kv" id="ocr-info"></dl>
@@ -36,7 +39,16 @@
           <div class="ocr-progress" id="ocr-progress" role="status" aria-live="polite" hidden></div>
           <pre class="log" id="ocr-log" hidden></pre>
         </div>
-        <p class="note" data-i18n="upd.note">取得元: ドロップ表・入手先は WFCD/warframe-drop-data(drops.warframestat.us)、日本語名は calamity-inc/warframe-public-export(取得できなければ公式 Public Export)、Riven 相場は公式の weeklyRivensPC.json(取得できなければ WFCD の api.warframestat.us)です。ロゴ素材が未取得のときは、公式ファンキット(Warframe Fan Kit)の配布元からロゴ素材も取得します。インターネット接続が必要です。</p>
+        <!-- 利用者データの書き出し・取り込み(/api/userdata/*。PC 版・タブレット版で共用。2026-11-29) -->
+        <h3 data-i18n="userdata.title">利用者データの書き出し・取り込み</h3>
+        <p class="lead" data-i18n="userdata.lead">所持・マスター済み・ビルドなどのチェックを1つのファイルに書き出し、ほかのブラウザや PC 版・タブレット版に取り込めます。ビルドの画像は入りません。</p>
+        <div class="row"><button class="btn ghost" id="userdata-export" type="button" data-i18n="userdata.export">書き出す</button>
+          <button class="btn ghost" id="userdata-import" type="button" data-i18n="userdata.import">取り込む</button>
+          <input type="file" id="userdata-file" accept="application/json,.json" hidden></div>
+        <div class="err" id="userdata-err" role="alert"></div>
+        <p class="mini" id="userdata-result" aria-live="polite"></p>
+        <!-- 版ごとの一文: World State(WFCD)と Pyodide のクレジットはブラウザの中で動く版だけ(機能 browser_runtime)・ロゴはデータ更新でロゴを取る版だけ(機能 logo_fetch = EDITION_SETTINGS の logos) -->
+        <p class="note"><span data-i18n="upd.note">取得元: ドロップ表・入手先は WFCD/warframe-drop-data(drops.warframestat.us)、日本語名は calamity-inc/warframe-public-export(取得できなければ公式 Public Export)、Riven 相場は公式の weeklyRivensPC.json(取得できなければ WFCD の api.warframestat.us)です。インターネット接続が必要です。</span><span data-feature="browser_runtime" data-i18n="upd.note.tablet">World State(サイクル・バロ・侵略)は WFCD の api.warframestat.us から取得します。画面の中の Python は Pyodide(MPL-2.0)を jsDelivr の CDN から読み込みます。</span><span data-feature="logo_fetch" data-i18n="upd.note.logo">ロゴ素材が未取得のときは、公式ファンキット(Warframe Fan Kit)の配布元からロゴ素材も取得します。</span></p>
       </section>
 <!-- PART:script -->
 /* ---------- データ更新 ---------- */
@@ -48,12 +60,53 @@ $("#update-btn").addEventListener("click", async () => {
   btn.disabled = true; btn.textContent = t("upd.fetching"); log.hidden = false; log.textContent = t("upd.fetching.log");
   try {
     // 表示中の言語も送る(日英のほかの言語なら、その言語の名前辞書も取る。ja・en はサーバーが毎回取る)
-    const r = await api("/api/update", { method: "POST", body: { lang, plus: $("#update-plus").checked } });
+    const r = await whileFront(() => api("/api/update", { method: "POST", body: { lang, plus: $("#update-plus").checked } }));
     showLog(log, r);
     Object.values(dataResets).forEach(reset => reset());
   } catch (e) { log.textContent = e.message; }
   btn.disabled = false; btn.textContent = t("upd.btn"); refreshStatus().then(syncUpdatePlus); loadUpdVendors();
 });
+/* ---------- 利用者データの書き出し・取り込み(/api/userdata/*)----------
+   書き出し: JSON をファイルに保存(名前は CONST.USERDATA_EXPORT_NAME)。取り込み: ファイルを選ぶ → 入っている種類を小窓で確認 →
+   置き換え(サーバーが前に控えを作る)→ 手元のデータを捨てて読み直す */
+const userdataStamp = () => { const d = new Date(), p = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`; };
+const userdataSay = (err, text) => { $("#userdata-err").textContent = err || ""; $("#userdata-result").textContent = text || ""; };
+const userdataKinds = kinds => new Intl.ListFormat(locale(), { type: "conjunction" })
+  .format(kinds.map(k => (hasText("userdata.kind." + k) ? t("userdata.kind." + k) : k)));
+async function exportUserdata() {
+  userdataSay();
+  try {
+    const doc = await api("/api/userdata/export");
+    saveFile(CONST.USERDATA_EXPORT_NAME.replace("{stamp}", userdataStamp()), JSON.stringify(doc, null, 2), "application/json");
+    userdataSay("", t("userdata.exported"));
+  } catch (e) { userdataSay(e.message); }
+}
+async function readUserdataFile(file) {
+  try { return JSON.parse(await file.text()); } catch (e) { return null; }
+}
+async function importUserdata(file) {
+  userdataSay();
+  const doc = await readUserdataFile(file);
+  const kinds = doc && doc.kinds && typeof doc.kinds === "object" ? Object.keys(doc.kinds) : [];
+  if (!kinds.length) { userdataSay(t("userdata.bad")); return; }
+  const go = await appModal.show({
+    lines: [{ text: t("userdata.confirm") }, { text: fmt("userdata.confirm.kinds", { kinds: userdataKinds(kinds) }) }, { text: t("userdata.confirm.backup") }],
+    buttons: [{ label: t("userdata.import.go"), value: "go" }, { label: t("dlg.cancel"), value: "", cls: "ghost" }],
+  });
+  if (go !== "go") return;
+  try {
+    const r = await api("/api/userdata/import", { method: "POST", body: doc });
+    Object.values(dataResets).forEach(reset => reset());
+    todoShared.load().catch(() => {});
+    userdataSay("", fmt("userdata.done", { kinds: userdataKinds(r.kinds), backup: r.backup })
+      + (r.skipped.length ? " " + fmt("userdata.skipped", { kinds: userdataKinds(r.skipped) }) : ""));
+  } catch (e) { userdataSay(e.message); }
+}
+$("#userdata-export").addEventListener("click", exportUserdata);
+$("#userdata-import").addEventListener("click", () => $("#userdata-file").click());
+$("#userdata-file").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) importUserdata(f); });
+
 /* ---------- ツールの手動の更新(/api/app-update/*)----------
    ① 確認中 → ② 最新なら知らせて OK / ③ 新しい版があれば「更新しますか」(再起動の警告つき)→ ④ いいえなら閉じる /
    ⑤ はいなら更新中(ボタンなし)→ ⑥ 完了(OK で起動し直す。bat から起動していなければ手で起動し直す案内)。小窓の文字は開くときの言語 */
@@ -152,6 +205,7 @@ async function pollOcrJob() {
 }
 everySecond.update = () => { if (ocrJobRunning()) pollOcrJob(); };
 async function loadOcrPanel() {
+  if (!hasFeature("ocr")) return;  // その版に文字認識が無い(欄は data-feature で隠れている)
   if (!betaOn) { renderOcrPanel(); return; }
   const fresh = ocrPanelGuard();
   try { const r = await api("/api/ocr-info"); if (!fresh()) return; ocrPanel = r; $("#ocr-err").textContent = ""; }
@@ -206,7 +260,7 @@ $("#update-vendors").addEventListener("change", async e => {
   if (ok) Object.values(dataResets).forEach(reset => reset());  // 入手先が変わったので、各ページの手元のデータを捨てる
 });
 // 開いたときに進み具合も聞く(裏でまだ導入している最中なら、バーの続きから出す)
-loaders.update = () => { applyViewText("update"); loadUpdVendors(); loadOcrPanel().then(() => betaOn && pollOcrJob()); return refreshStatus().then(s => { syncUpdatePlus(s); return s; }); };
+loaders.update = () => { applyViewText("update"); loadUpdVendors(); loadOcrPanel().then(() => betaOn && hasFeature("ocr") && pollOcrJob()); return refreshStatus().then(s => { syncUpdatePlus(s); return s; }); };
 // β版の切り替え(setBeta)でも呼ばれる。オンにしたときにまだ読んでいなければ読む
 relabel.update = () => { applyViewText("update"); renderStatus(); relabelLogs(); renderUpdVendors(); if (ocrPanel) renderOcrPanel(); else loadOcrPanel(); };
 <!-- PART:style -->

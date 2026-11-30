@@ -78,7 +78,7 @@
   "sim.ref": "Base value",
   "sim.ref.aria": "Base value of {name}",
   "sim.scale": "Scaling",
-  "sim.f.note": "Effective health = health ÷ (1 − damage reduction) + shields. Damage reduction = armor ÷ (armor + 300). Ability numbers (damage, range, etc.) are not in the official data, so enter base values you looked up on the WARFRAME Wiki or similar (inputs are saved in this PC's browser).",
+  "sim.f.note": "Effective health = health ÷ (1 − damage reduction) + shields. Damage reduction = armor ÷ (armor + 300). Ability numbers (damage, range, etc.) are not in the official data, so enter base values you looked up on the WARFRAME Wiki or similar (inputs are saved in this device's browser).",
   "sim.wf.damage": "Damage",
   "sim.wf.multishot": "Multishot",
   "sim.wf.cc": "Critical chance",
