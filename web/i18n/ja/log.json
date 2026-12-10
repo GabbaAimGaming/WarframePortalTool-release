@@ -29,6 +29,8 @@
   "log.paths.failed": "内部パスの辞書を作れませんでした: {e}  ※前回取得分があればそれを使います",
   "log.modstats.done": "MOD 効果検索のデータ: {n} 件",
   "log.modstats.failed": "MOD 効果検索のデータを作れませんでした: {e}  ※前回取得分があればそれを使います",
+  "log.arcstats.done": "アルケイン効果のデータ: {n} 件",
+  "log.arcstats.failed": "アルケイン効果のデータを作れませんでした: {e}  ※前回取得分があればそれを使います",
   "log.recipes.done": "要求素材集のデータ: 設計図 {n} 件",
   "log.recipes.failed": "要求素材集のデータを作れませんでした: {e}  ※前回取得分があればそれを使います",
   "log.fetching.regions": "ノード名(ExportRegions)を取得中...",

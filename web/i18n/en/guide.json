@@ -16,7 +16,7 @@
   "guide.arbitration": "Shows the current Arbitration and the schedule for the next 12 hours (node, mission type, enemy). The schedule is the one published by browse.wf.",
   "guide.cycle": "Day/night for the open worlds and the time until the daily and weekly resets. Also shows this week's Steel Essence exchange reward.",
   "guide.duviri": "This week's Duviri Circuit rewards and the coming rotation, for Normal and Steel Path.",
-  "guide.modstats": "Find mods by the stat they change (Ability Strength, Multishot, ...) and compare their effects from rank 0 to max. Full-text search of the effect text is also available.",
+  "guide.modstats": "Look up the effects of a mod or arcane by name, or find mods and arcanes by the stat they change (Ability Strength, Multishot, ...) and compare their effects from rank 0 to max. Full-text search of the effect text is also available. Use the Mods / Arcanes checkboxes to choose what to search.",
   "guide.primes": "See the Prime Access releases you can get now as gauges of how long they have been out. Redder ones are likely to enter the Prime Vault sooner. The Prime Resurgence (Varzia) offerings and the release order of the frames are also shown.",
   "guide.qa": "Ask a question in a sentence (e.g. \"Rhino のアーマーは?\") to get frame/weapon stats, drop locations, the developer's builds and Helminth info from your local data. Answers are in Japanese only.",
   "guide.build": "Save and manage your builds. Mods and more can be read from a screenshot (uses Windows text recognition).",

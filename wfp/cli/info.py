@@ -12,11 +12,11 @@ from wfp.core.i18n import render_ja, txt
 from wfp.core.text import fold_case, norm
 from wfp.core.const import (
     BARO_KINDS, CAMBION, CYCLES, JST, CYCLE_SOURCES, FACTIONS_JA, MODES_JA, MOD_GROUPS, PHASE_ALIASES, RIVENS_FILE,
-    RIVEN_TYPES_JA,
+    RIVEN_TYPES_JA, STAT_KINDS,
 )
 from wfp.core.cycle import cycle_rows, next_daily_reset, next_weekly_reset, set_manual_cycle
 from wfp.core.loader import DropsMissing, load_drops, load_names, load_rivens, load_sources, load_vault
-from wfp.core.modstats import load_mod_stats, parse_groups
+from wfp.core.modstats import load_mod_stats, parse_groups, parse_kinds
 from wfp.core.qa import answer_query
 from wfp.core.qacontext import QaQuery
 from wfp.core.qabundle import build_context, load_qa_bundle, make_index
@@ -155,6 +155,38 @@ def _pick_target(data, args) -> str | None:
     return None
 
 
+def _pick_name(data, args, kinds) -> dict | None:
+    """--name の MOD・アルケインを1件に決めて結果の形で返す(ja・en の部分一致。完全一致か候補が1件なら決まる)。指定が無ければ None"""
+    word = (args.name or "").strip()
+    if not word:
+        return None
+    cands = data.suggest_names(word, kinds, limit=20)
+    exact = [c for c in cands if norm(word) in (norm(c["ja"]), norm(c["en"]))]
+    if not exact and len(cands) != 1:
+        if cands:
+            print("名前の候補: " + " / ".join(f"{c['ja']}({c['en']})" for c in cands))
+            sys.exit("名前をもっと詳しく指定してください。")
+        sys.exit(f"MOD・アルケインが見つかりません: {word}")
+    hit = (exact or cands)[0]
+    return data.find_name(hit["en"], hit["kind"])
+
+
+def _print_stat_row(row: dict, names: dict, all_ranks: bool) -> None:
+    """MOD/アルケインの1件(区分・影響先・ランク0と最大か全ランクの効果)を出す"""
+    compat = f"  対象: {row['compat']}" if row["compat"] and row["compat"].upper() != row["compat"] else ""
+    kind = "アルケイン / " if row["kind"] == "arcane" else ""
+    print(f"■ {row['ja']}  [{kind}{' / '.join(MOD_GROUPS[g] for g in row['groups'])}]{compat}")
+    if row["targets"]:
+        cond = "(条件付きあり)" if any(ln["cond"] for ln in row["lines"]) else ""
+        print(f"  影響先: {'、'.join(names[k] for k in row['targets'])}{cond}")
+    ranks = row["stats_ja"] or row["stats_en"]
+    picks = range(len(ranks)) if all_ranks else sorted({0, len(ranks) - 1}) if ranks else []
+    for idx in picks:
+        print(f"  R{idx:<2}: " + " / ".join(ln.replace("\n", " ") for ln in ranks[idx]))
+    if not ranks:
+        print("  " + (row["desc_ja"] or row["desc_en"]).replace("\n", " "))
+
+
 def cmd_modstats(args):
     d = datadir.data_dir(args.data_dir)
     data = load_mod_stats(d)
@@ -165,26 +197,18 @@ def cmd_modstats(args):
             print(f"{key:<20} {ent['ja']} / {ent['en']}")
         return
     try:
-        groups = parse_groups(args.group or "")
+        groups, kinds = parse_groups(args.group or ""), parse_kinds(args.kinds or "")
     except ValueError as e:
         sys.exit(str(e))
-    target = _pick_target(data, args)
-    res = data.find(target or "", "" if target else " ".join(args.query), groups, args.limit)
+    res = _pick_name(data, args, kinds)
+    if res is None:
+        target = _pick_target(data, args)
+        res = data.find(target or "", "" if target else " ".join(args.query), groups, args.limit, kinds)
     if res["target"]:
         print(f"影響先: {res['target']['ja']}\n")
     names = {k: ent["ja"] for k, ent in data.targets.items()}
     for row in res["rows"]:
-        compat = f"  対象: {row['compat']}" if row["compat"] and row["compat"].upper() != row["compat"] else ""
-        print(f"■ {row['ja']}  [{' / '.join(MOD_GROUPS[g] for g in row['groups'])}]{compat}")
-        if row["targets"]:
-            cond = "(条件付きあり)" if any(ln["cond"] for ln in row["lines"]) else ""
-            print(f"  影響先: {'、'.join(names[k] for k in row['targets'])}{cond}")
-        ranks = row["stats_ja"] or row["stats_en"]
-        picks = range(len(ranks)) if args.ranks else sorted({0, len(ranks) - 1}) if ranks else []
-        for idx in picks:
-            print(f"  R{idx:<2}: " + " / ".join(ln.replace("\n", " ") for ln in ranks[idx]))
-        if not ranks:
-            print("  " + (row["desc_ja"] or row["desc_en"]).replace("\n", " "))
+        _print_stat_row(row, names, args.ranks)
     print(f"\n{res['total']} 件" + (f"(先頭 {len(res['rows'])} 件を表示)" if res["total"] > len(res["rows"]) else ""))
 
 
@@ -355,10 +379,12 @@ def add_baro(sub) -> None:
 
 
 def add_modstats(sub) -> None:
-    s = sub.add_parser("modstats", help="MOD 効果検索 (影響先・効果テキストで探す)")
+    s = sub.add_parser("modstats", help="MOD/アルケイン検索 (名前・影響先・効果テキストで探す)")
     s.add_argument("query", nargs="*", help="影響先の名前(例: 威力)か、効果テキストの一部")
     s.add_argument("--target", help="影響先のキーか名前 (ability_strength / アビリティ威力 など)")
     s.add_argument("--text", action="store_true", help="影響先の名前と見なさず、効果テキストを全文検索する")
+    s.add_argument("--name", help="MOD・アルケインの名前 (ja・en の一部。1件に決まればその効果を出す)")
+    s.add_argument("--kinds", help="種類で絞り込み (カンマ区切り: " + ",".join(STAT_KINDS) + "。既定は全部)")
     s.add_argument("--group", help="区分で絞り込み (カンマ区切り: " + ",".join(MOD_GROUPS) + ")")
     s.add_argument("--ranks", action="store_true", help="全ランクの効果を出す (既定はランク0と最大)")
     s.add_argument("--targets", action="store_true", help="影響先の一覧を出す")

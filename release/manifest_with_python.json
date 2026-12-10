@@ -1,5 +1,5 @@
 {
-  "version": "2.36",
+  "version": "2.37",
   "edition": "with_python",
   "files": {
     "LICENSE": {
@@ -8,8 +8,8 @@
       "src": "build/bundled/LICENSE"
     },
     "README.md": {
-      "sha256": "79ae5baa96e967434796475228ea118afa65bd540feb3c965299a3137ee3b0b3",
-      "size": 76577,
+      "sha256": "9bba9d9afcfb893607be53d685821b1f14c5e6db733d90f723960c5edfae2557",
+      "size": 77172,
       "src": "build/bundled/README.md"
     },
     "data/archon/shards.json": {
@@ -373,8 +373,8 @@
       "src": "web/i18n/en/enemy.json"
     },
     "web/i18n/en/err.json": {
-      "sha256": "75cc2a1cc8e9222df908dcd885066a2d2af6552fcb5930d7c241a74a964ff631",
-      "size": 10529,
+      "sha256": "4e8fa65d6b0e4eaa795390853f67d7a282f1cf18c9783eb06c1e3ff5100850d5",
+      "size": 10626,
       "src": "web/i18n/en/err.json"
     },
     "web/i18n/en/export.json": {
@@ -393,8 +393,8 @@
       "src": "web/i18n/en/group.json"
     },
     "web/i18n/en/guide.json": {
-      "sha256": "b4660cf40fe0e7b18256dd50c11bed3824353127715c2ef017d5f1a8dde2b5d4",
-      "size": 5678,
+      "sha256": "be90e08d9dd2c21bda08d7c23c49b7af221ccdf1f8341754d1e71a84c63d5e3e",
+      "size": 5801,
       "src": "web/i18n/en/guide.json"
     },
     "web/i18n/en/home.json": {
@@ -433,8 +433,8 @@
       "src": "web/i18n/en/list.json"
     },
     "web/i18n/en/log.json": {
-      "sha256": "0e2067d2a2ad252bea9ea460589678286bd2e335bde95cef6d5d6757e909ce94",
-      "size": 4757,
+      "sha256": "7fec50e6bd77d1ac2fbd279eaf3cdb9e1c17b921b1210ffcdfebea239a4a0d2b",
+      "size": 4924,
       "src": "web/i18n/en/log.json"
     },
     "web/i18n/en/mastery.json": {
@@ -463,8 +463,8 @@
       "src": "web/i18n/en/mods.json"
     },
     "web/i18n/en/modstats.json": {
-      "sha256": "0ca6ab6c8c95fdbf683b7cd7d558b8392e10fd83d3e8ea974d09ee05092dfbe2",
-      "size": 1113,
+      "sha256": "1c0fe61f0a3c742684b12bc6904e25911bf136e889c9aa6743f393aa1201266e",
+      "size": 1426,
       "src": "web/i18n/en/modstats.json"
     },
     "web/i18n/en/ms.json": {
@@ -483,8 +483,8 @@
       "src": "web/i18n/en/ocr.json"
     },
     "web/i18n/en/page.json": {
-      "sha256": "92d65007a64841f63522f525598832925657dab570355eb07dd36720031e0397",
-      "size": 1936,
+      "sha256": "0f62ce34f6d0ec304e9cd58d3218e735370b4b11ff340af3a8069bbb12ccd68f",
+      "size": 1955,
       "src": "web/i18n/en/page.json"
     },
     "web/i18n/en/part.json": {
@@ -698,8 +698,8 @@
       "src": "web/i18n/ja/enemy.json"
     },
     "web/i18n/ja/err.json": {
-      "sha256": "6e7a3afbca27979f10bd08ea706c835cde48ef5e348896b39c331d9f00f342e6",
-      "size": 13497,
+      "sha256": "02f3a6cfb06526c03e453d39ed1b8a90960b60839227d8a499dd976b203b3987",
+      "size": 13628,
       "src": "web/i18n/ja/err.json"
     },
     "web/i18n/ja/export.json": {
@@ -718,8 +718,8 @@
       "src": "web/i18n/ja/group.json"
     },
     "web/i18n/ja/guide.json": {
-      "sha256": "d3aa2c02be5c93e56ebac3deda227f3203c59542586899118e123808fecf8e51",
-      "size": 7557,
+      "sha256": "64b2423cf993df6a07e8f857b4854920d087470a69c20b882f542e3a3ff36da8",
+      "size": 7712,
       "src": "web/i18n/ja/guide.json"
     },
     "web/i18n/ja/home.json": {
@@ -758,8 +758,8 @@
       "src": "web/i18n/ja/list.json"
     },
     "web/i18n/ja/log.json": {
-      "sha256": "0d9966af001df132c03b8bb9de44dccb197a0f2f49c8fe5f9a14b52c27532c1a",
-      "size": 5683,
+      "sha256": "d513f333345b9db6ae4738c4bcbdf6af63b1e3e14ccc0a67ffdce5b7bd47b579",
+      "size": 5899,
       "src": "web/i18n/ja/log.json"
     },
     "web/i18n/ja/mastery.json": {
@@ -788,8 +788,8 @@
       "src": "web/i18n/ja/mods.json"
     },
     "web/i18n/ja/modstats.json": {
-      "sha256": "0073fbea7d32fe7d625c4d8bac0ec4e6815abd08be43375535cfe469d81d2729",
-      "size": 1354,
+      "sha256": "1ace4b0f1bee96964a518e23bdc68a4d71b4932927924bf23dc57857bc9fb55a",
+      "size": 1768,
       "src": "web/i18n/ja/modstats.json"
     },
     "web/i18n/ja/ms.json": {
@@ -808,8 +808,8 @@
       "src": "web/i18n/ja/ocr.json"
     },
     "web/i18n/ja/page.json": {
-      "sha256": "67e2a12dd6fb194d8b8c89796ec22b7e3c827c992890e13f4c88f8279aa92309",
-      "size": 2288,
+      "sha256": "18a598444b59824ed5e589ed69544ea3122637a33efc5e7b76d5892ec0fbdde8",
+      "size": 2307,
       "src": "web/i18n/ja/page.json"
     },
     "web/i18n/ja/part.json": {
@@ -1013,8 +1013,8 @@
       "src": "web/pages/mods.html"
     },
     "web/pages/modstats.html": {
-      "sha256": "07cefca58bc5b207ba0895f76777d858caa0e5187ad2a5bd6f839c32b61b9b97",
-      "size": 11428,
+      "sha256": "4a1ad69755163caf15565551eb795f09baa3cd78ea28a41ad607d24b9e4b79dd",
+      "size": 15618,
       "src": "web/pages/modstats.html"
     },
     "web/pages/primes.html": {
@@ -1103,8 +1103,8 @@
       "src": "wfp/api/clicker.py"
     },
     "wfp/api/info.py": {
-      "sha256": "6f1fa7442e21fe511378df44011b8a950200e0ed03e7dd43ea006b1f6117bbdd",
-      "size": 9488,
+      "sha256": "7ea6daa409138ab138c1dced13c8ba15df5a31a286cff793f224a8a32d9f0a1c",
+      "size": 10848,
       "src": "wfp/api/info.py"
     },
     "wfp/api/ocr.py": {
@@ -1153,8 +1153,8 @@
       "src": "wfp/api/sim.py"
     },
     "wfp/api/store.py": {
-      "sha256": "ccaa62127184253be03f2552b2172b935a817e2c88383b678ef8f481b1bf182a",
-      "size": 11315,
+      "sha256": "1abc583b078ee89b8254ee48d8851f3863ecb2956142167b7ecc832a2c5ddcbe",
+      "size": 11391,
       "src": "wfp/api/store.py"
     },
     "wfp/api/tips.py": {
@@ -1178,8 +1178,8 @@
       "src": "wfp/cli/common.py"
     },
     "wfp/cli/info.py": {
-      "sha256": "38a4fc8b9c267fda5153c936463c10802fe8b35e2d7d942f3bcd0a18a334340b",
-      "size": 20961,
+      "sha256": "cc014d3e341446a05485e3a1ec1acd9639810c516588d32b96c07a3c1d02f26b",
+      "size": 22461,
       "src": "wfp/cli/info.py"
     },
     "wfp/cli/main.py": {
@@ -1222,6 +1222,11 @@
       "size": 8434,
       "src": "wfp/core/archon.py"
     },
+    "wfp/core/arcstats.py": {
+      "sha256": "d85f3564ed0ecc9c1fa82e269c25b10aefcbeee28095938aaa2ac8173fe37b2e",
+      "size": 3724,
+      "src": "wfp/core/arcstats.py"
+    },
     "wfp/core/build.py": {
       "sha256": "cf50495bda7c2f1d35f5fb4f298fbea60e2e09e2e05a1d11c3d906c99e614b1c",
       "size": 3719,
@@ -1238,8 +1243,8 @@
       "src": "wfp/core/common.py"
     },
     "wfp/core/const.py": {
-      "sha256": "a589f6862c72cc679d51ea07302fe59384737e709badbedb3a06144f5c1d587b",
-      "size": 70776,
+      "sha256": "c97eed37f0f8b966d2d4c912c45b792c01b7cb98483a25a4bf8aa6ae1da66f4b",
+      "size": 71540,
       "src": "wfp/core/const.py"
     },
     "wfp/core/cycle.py": {
@@ -1308,8 +1313,8 @@
       "src": "wfp/core/mods.py"
     },
     "wfp/core/modstats.py": {
-      "sha256": "ed51aa7205d974549ee77dcaec60f32684e87a71b66445053959d72803ec49c4",
-      "size": 16198,
+      "sha256": "e629f63efc208560d5616107285458f8866cae9939244b970a774826432e0ab3",
+      "size": 19907,
       "src": "wfp/core/modstats.py"
     },
     "wfp/core/names.py": {
@@ -1433,8 +1438,8 @@
       "src": "wfp/core/todo.py"
     },
     "wfp/core/update.py": {
-      "sha256": "2fa1c62369009d9f18b6d0cdabfeb5e439bb9070cec54c93c6e1768994d6aa6c",
-      "size": 11649,
+      "sha256": "476047f21fa629b6de750270261d4e421b1ebe2bf1e836ebe775472b33706173",
+      "size": 12202,
       "src": "wfp/core/update.py"
     },
     "wfp/core/worldstate.py": {
@@ -1553,8 +1558,8 @@
       "src": "wfp/store/datadir.py"
     },
     "wfp/store/gamedata.py": {
-      "sha256": "d3a5f2082073156099c582be638531dda0eaebbcc085fc1357297f013808b0b3",
-      "size": 8559,
+      "sha256": "d7399197ef13243d0a3d2599ab9b42b3568603d62277fbb00593927c352ecd99",
+      "size": 8960,
       "src": "wfp/store/gamedata.py"
     },
     "wfp/store/userdata.py": {

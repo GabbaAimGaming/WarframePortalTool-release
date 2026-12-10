@@ -113,6 +113,8 @@
   "err.modstats.none": "No mod effects found",
   "err.modstats.target": "Unknown stat: {name}",
   "err.modstats.group": "Unknown category: {name}",
+  "err.modstats.kind": "Unknown kind: {name}",
+  "err.arcstats.none": "No arcane effects found",
   "err.recipes.nodata": "No crafting data. Fetch it from Data Update",
   "err.recipe.none": "Blueprint not found",
   "err.recipes.none": "No blueprints found",

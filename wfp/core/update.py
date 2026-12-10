@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
-from wfp.core import arbitration, invasion, modstats, offers, recipes, riven, simdata, worldstate
+from wfp.core import arbitration, arcstats, invasion, modstats, offers, recipes, riven, simdata, worldstate
 from wfp.core.common import export_lang
 from wfp.core.errors import TextFailure, error_text
 from wfp.core.i18n import name_txt, txt
@@ -63,6 +63,15 @@ def _stage_modstats(c: _StageCtx) -> dict:
         raise TextFailure(txt("err.modstats.none"))
     gamedata.save_mod_stats(c.d, mod_data)
     return txt("log.modstats.done", n=str(len(mod_data["mods"])))
+
+
+def _stage_arcstats(c: _StageCtx) -> dict:
+    """MOD/アルケイン検索のアルケインの効果(ランクごとの効果テキスト)。同じ Export(ExportRelicArcane)から作る"""
+    arc_data = arcstats.make_arcane_stats(c.docs["en"], c.docs["ja"], c.docs["source"], c.updated)
+    if not arc_data["arcanes"]:
+        raise TextFailure(txt("err.arcstats.none"))
+    gamedata.save_arcane_stats(c.d, arc_data)
+    return txt("log.arcstats.done", n=str(len(arc_data["arcanes"])))
 
 
 def _stage_recipes(c: _StageCtx) -> dict:
@@ -142,6 +151,7 @@ _FOLLOW_STAGES: tuple[tuple[str | None, Callable[[_StageCtx], dict], str], ...] 
     (None, _stage_sim, "log.sim.failed"),
     (None, _stage_paths, "log.paths.failed"),
     (None, _stage_modstats, "log.modstats.failed"),
+    (None, _stage_arcstats, "log.arcstats.failed"),
     (None, _stage_recipes, "log.recipes.failed"),
     ("log.fetching.regions", _stage_regions, "log.regions.failed"),
     ("log.fetching.arbys", _stage_arbys, "log.arbys.failed"),

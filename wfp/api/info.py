@@ -10,12 +10,12 @@ from wfp.core.arbitration import arbitration_view, update_arbys
 from wfp.core.common import parse_remaining
 from wfp.core.errors import error_text
 from wfp.core.i18n import txt
-from wfp.core.const import (ARBYS_FILE, CYCLES, JST, MOD_STATS_FILE, PHASE_ALIASES, PRIMES_ORDER_FILE, PRIMES_RELEASE_FILE,
+from wfp.core.const import (ARBYS_FILE, ARCANE_STATS_FILE, CYCLES, JST, MOD_STATS_FILE, PHASE_ALIASES, PRIMES_ORDER_FILE, PRIMES_RELEASE_FILE,
                             RIVENS_FILE)
 from wfp.core.cycle import cycle_rows, next_daily_reset, next_weekly_reset, set_manual_cycle
 from wfp.core.duviri import clear_duviri_adjust, duviri_view, set_duviri_adjust
 from wfp.core.invasion import invasion_view, set_invasion_part
-from wfp.core.modstats import parse_groups
+from wfp.core.modstats import parse_groups, parse_kinds
 from wfp.core.primes import primes_view, relic_index
 from wfp.core.riven import riven_table
 from wfp.core.spexchange import spex_view
@@ -163,22 +163,43 @@ def sync_arbitration(store: Store) -> dict:
     return arbitration(store)
 
 
-def mod_suggest(store: Store, query: str) -> dict:
-    """MOD 効果検索: 影響先の候補(表示名に部分一致)。データが無ければ空で has_data が false(画面は案内を出す)"""
-    data = store.mod_stats()
-    return {"items": data.suggest(query) if data else [], "has_data": data is not None}
-
-
-def mod_effects(store: Store, target: str, query: str, groups: str) -> dict:
-    """MOD 効果検索: 影響先キー(target)か全文(q)で探す。groups は区分キーのカンマ区切り(空は全部)"""
-    data = store.mod_stats()
-    if data is None:
-        raise ApiError(txt("err.nodata"), 409)
+def _stats_filters(kinds: str, groups: str) -> tuple:
+    """種類・区分のカンマ区切りを集合にする(空は None = 全部)。知らないキーは 400"""
     try:
-        return {**data.find(target, query, parse_groups(groups)), "updated": mtime_jst(store.d / MOD_STATS_FILE)}
+        return parse_kinds(kinds), parse_groups(groups)
     except ValueError as e:
         raise ApiError(error_text(e))
 
+
+def _stats_updated(store: Store) -> str | None:
+    """MOD/アルケイン検索のデータの日時(MOD のファイル。無ければアルケインのファイル)"""
+    return mtime_jst(store.d / MOD_STATS_FILE) or mtime_jst(store.d / ARCANE_STATS_FILE)
+
+
+def mod_suggest(store: Store, query: str, kinds: str = "", groups: str = "") -> dict:
+    """MOD/アルケイン検索: 影響先の候補(items。表示名に部分一致)と、名前に当たる MOD・アルケイン(names。種類・区分で絞る)。
+    データが無ければ空で has_data が false(画面は案内を出す)"""
+    data = store.mod_stats()
+    if data is None:
+        return {"items": [], "names": [], "has_data": False}
+    kind_set, group_set = _stats_filters(kinds, groups)
+    return {"items": data.suggest(query), "names": data.suggest_names(query, kind_set, group_set), "has_data": True}
+
+
+def mod_effects(store: Store, target: str, query: str, groups: str, kinds: str = "", name: str = "", kind: str = "") -> dict:
+    """MOD/アルケイン検索: 名前(name・kind)で1件か、影響先キー(target)か全文(q)で探す。
+    kinds は種類・groups は区分のカンマ区切り(空は全部。名前で引くときは使わない)"""
+    data = store.mod_stats()
+    if data is None:
+        raise ApiError(txt("err.nodata"), 409)
+    if name:
+        return {**data.find_name(name, kind), "updated": _stats_updated(store)}
+    kind_set, group_set = _stats_filters(kinds, groups)
+    try:
+        res = data.find(target, query, group_set, kinds=kind_set)
+    except ValueError as e:
+        raise ApiError(error_text(e))
+    return {**res, "updated": _stats_updated(store)}
 
 ROUTES = {
     ("GET", "/api/cycles"): lambda c: cycles(c.store),
@@ -197,6 +218,7 @@ ROUTES = {
     ("GET", "/api/primes"): lambda c: primes(c.store),
     ("POST", "/api/duviri/adjust"): lambda c: set_duviri(c.store, c.body()),
     ("POST", "/api/duviri/reset"): lambda c: reset_duviri(c.store, c.body()),
-    ("GET", "/api/modstats/suggest"): lambda c: mod_suggest(c.store, c.q.get("q", "")),
-    ("GET", "/api/modstats"): lambda c: mod_effects(c.store, c.q.get("target", ""), c.q.get("q", ""), c.q.get("groups", "")),
+    ("GET", "/api/modstats/suggest"): lambda c: mod_suggest(c.store, c.q.get("q", ""), c.q.get("kinds", ""), c.q.get("groups", "")),
+    ("GET", "/api/modstats"): lambda c: mod_effects(c.store, c.q.get("target", ""), c.q.get("q", ""), c.q.get("groups", ""),
+                                                    c.q.get("kinds", ""), c.q.get("name", ""), c.q.get("kind", "")),
 }

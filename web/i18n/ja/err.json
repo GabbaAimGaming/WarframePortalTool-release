@@ -113,6 +113,8 @@
   "err.modstats.none": "MOD の効果が見つかりません",
   "err.modstats.target": "不明な影響先です: {name}",
   "err.modstats.group": "不明な区分です: {name}",
+  "err.modstats.kind": "不明な種類です: {name}",
+  "err.arcstats.none": "アルケインの効果が見つかりません",
   "err.recipes.nodata": "要求素材集のデータがありません。「データ更新」から取得してください",
   "err.recipe.none": "設計図が見つかりません",
   "err.recipes.none": "設計図が見つかりません",

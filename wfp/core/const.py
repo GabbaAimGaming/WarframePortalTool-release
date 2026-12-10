@@ -279,6 +279,20 @@ MOD_STATS_FILE = "mod_stats.json"
 MOD_TARGETS_FILE = "targets.json"
 
 
+# MOD/アルケイン検索のアルケインの効果(データ更新で ExportRelicArcane から作る。MOD とは別のファイル)
+ARCANE_STATS_FILE = "arcane_stats.json"
+
+
+# MOD/アルケイン検索の種類(画面のチェック・API の kinds。並びもこの順)
+STAT_KINDS = ("mod", "arcane")
+
+
+# アルケインの装備先(ARCANE_CATS のキー)-> MOD/アルケイン検索の区分(MOD_GROUPS のキー)。表に無い装備先は other
+ARCANE_STAT_GROUPS = {"warframe": ("warframe",), "primary": ("primary",), "secondary": ("secondary",), "melee": ("melee",),
+                      "kitgun": ("primary", "secondary"), "zaw": ("melee",), "operator": ("amp",), "amp": ("amp",),
+                      "tektolyst": ("other",), "other": ("other",)}
+
+
 RIVEN_WORDS_FILE = "stat_words.json"  # data/riven/ の Riven の効果名の辞書(画像の読み取り用)
 
 

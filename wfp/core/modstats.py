@@ -1,6 +1,7 @@
-"""MOD 効果検索: Export の levelStats(ランク0〜最大の効果テキスト)を、影響先(アビリティ威力など)と全文で探す。
+"""MOD/アルケイン検索: Export の levelStats(ランク0〜最大の効果テキスト)を、名前・影響先(アビリティ威力など)・全文で探す。
 
 - データ更新で ExportUpgrades / ExportAvionics(en・ja)から mod_stats.json を作る(make_mod_stats)。ダウンロードは増えない
+- アルケインは別のファイル arcane_stats.json(作るのは core/arcstats)。読み込むときに MOD と同じ形の行にそろえ、種類 kind で見分ける
 - 影響先は保存しない。読み込むときに data/mod_stats/targets.json(開発側が手で編集)と突き合わせる(辞書を直せばデータ更新なしで反映)
 - 判定は en の行で行い、表示は同じ位置の ja の行(ja はランク数・行数が en と違えば使わない)
 - 区分(MOD_GROUPS)は MOD_GROUP_RULES を上から当てはめ、最初に当たった行の区分を全部付ける(ペット共通は robotic と beast の両方)
@@ -12,9 +13,9 @@ from pathlib import Path
 
 from wfp.core.errors import TextError
 from wfp.core.i18n import txt
-from wfp.core.const import MOD_GROUPS, MOD_STATS_LIMIT
+from wfp.core.const import MOD_GROUPS, MOD_STATS_LIMIT, STAT_KINDS
 from wfp.core.names import is_conclave_mod, is_listed_mod
-from wfp.core.text import fold_case
+from wfp.core.text import fold_case, norm
 from wfp.store import appdata, gamedata
 
 # 効果テキストを持つ Export のキー -> 区分を決める方法(ExportAvionics はすべてレールジャック)
@@ -76,15 +77,16 @@ def mod_groups(it: dict, export_key: str = "ExportUpgrades") -> list[str]:
     return ["other"]
 
 
-def _desc(it: dict) -> str:
-    """説明文(文字列か、文字列の配列)"""
+def desc_text(it: dict) -> str:
+    """説明文(文字列か、文字列の配列)。アルケインの取り出し(core/arcstats)でも使う"""
     desc = it.get("description") or ""
     if isinstance(desc, list):
         desc = "\n".join(s for s in desc if isinstance(s, str))
     return strip_tags(desc) if isinstance(desc, str) else ""
 
 
-def _ranks(it: dict) -> list[list[str]]:
+def rank_texts(it: dict) -> list[list[str]]:
+    """levelStats をランクごとの効果テキスト(タグを消したもの)の配列にする。アルケインの取り出し(core/arcstats)でも使う"""
     out = []
     for lv in it.get("levelStats") or []:
         stats = lv.get("stats") if isinstance(lv, dict) else None
@@ -125,21 +127,21 @@ def build_mod_stats(en_docs: list[dict], ja_docs: list[dict]) -> list[dict]:
             for it in doc.get(key) or []:
                 if not isinstance(it, dict) or not it.get("uniqueName") or not is_listed_mod(it) or is_conclave_mod(it):
                     continue
-                ranks_en = _ranks(it)
-                desc_en = "" if ranks_en else _desc(it)
+                ranks_en = rank_texts(it)
+                desc_en = "" if ranks_en else desc_text(it)
                 name_key = (key, it["name"].lower())
                 if (not ranks_en and not desc_en) or name_key in seen:
                     continue
                 seen.add(name_key)
                 ja_it = ja_by_uid.get(it["uniqueName"]) or {}
-                ranks_ja = _ranks(ja_it)
+                ranks_ja = rank_texts(ja_it)
                 rows.append({
                     "uid": it["uniqueName"], "en": it["name"], "ja": ja_it.get("name") or it["name"],
                     "groups": mod_groups(it, key), "compat": it.get("compatName") or "",
                     "rarity": (it.get("rarity") or "").capitalize(), "polarity": it.get("polarity") or "",
                     "max_rank": len(ranks_en) - 1 if ranks_en else (it.get("fusionLimit") or 0),
                     "stats_en": ranks_en, "stats_ja": ranks_ja if same_shape(ranks_en, ranks_ja) else [],
-                    "desc_en": desc_en, "desc_ja": _desc(ja_it) if desc_en else "",
+                    "desc_en": desc_en, "desc_ja": desc_text(ja_it) if desc_en else "",
                     **mod_set(it),
                 })
     return sorted(rows, key=lambda r: r["en"].lower())
@@ -165,10 +167,19 @@ def check_targets(raw: object) -> dict[str, dict]:
 
 
 def check_mods(raw: object) -> list[dict]:
-    """mod_stats.json の mods の形を確かめる。形の悪い行は黙って外し、ja の行が en とずれていれば ja を使わない"""
-    mods = raw.get("mods") if isinstance(raw, dict) else None
+    """mod_stats.json の mods の形を確かめる(種類は mod)"""
+    return check_rows(raw.get("mods") if isinstance(raw, dict) else None, "mod")
+
+
+def check_arcanes(raw: object) -> list[dict]:
+    """arcane_stats.json の arcanes の形を確かめる(種類は arcane)"""
+    return check_rows(raw.get("arcanes") if isinstance(raw, dict) else None, "arcane")
+
+
+def check_rows(rows: object, kind: str) -> list[dict]:
+    """効果の行の並びの形を確かめ、種類 kind を付ける。形の悪い行は黙って外し、ja の行が en とずれていれば ja を使わない"""
     out = []
-    for row in mods if isinstance(mods, list) else []:
+    for row in rows if isinstance(rows, list) else []:
         if not isinstance(row, dict) or not isinstance(row.get("en"), str):
             continue
         ranks_en = row.get("stats_en", [])
@@ -178,7 +189,7 @@ def check_mods(raw: object) -> list[dict]:
             continue
         ranks_ja = row.get("stats_ja")
         groups = [g for g in row.get("groups") or [] if g in MOD_GROUPS] or ["other"]
-        out.append({**row, "stats_en": ranks_en, "stats_ja": ranks_ja if same_shape(ranks_en, ranks_ja) else [],
+        out.append({**row, "kind": kind, "stats_en": ranks_en, "stats_ja": ranks_ja if same_shape(ranks_en, ranks_ja) else [],
                     "groups": groups, "ja": row.get("ja") if isinstance(row.get("ja"), str) else row["en"],
                     "desc_en": str(row.get("desc_en") or ""), "desc_ja": str(row.get("desc_ja") or "")})
     return out
@@ -192,14 +203,17 @@ def mod_effect(row: dict, lang: str = "ja") -> str:
 
 
 class ModStats:
-    """MOD 効果検索のデータ(読み込み時に影響先・条件付きを判定しておく)"""
+    """MOD/アルケイン検索のデータ(読み込み時に影響先・条件付きを判定しておく)。
+    mods は MOD だけ(ビルド管理・シミュレータが名前・内部パスで引く)、rows は MOD のあとにアルケイン(検索の対象)"""
 
-    def __init__(self, mods: list[dict], targets: dict[str, dict]):
+    def __init__(self, mods: list[dict], targets: dict[str, dict], arcanes: list[dict] | None = None):
         self.targets = targets
         # 長い判定語から当てて、当たった部分は消す("Critical Damage" を "Damage" で二重に拾わないため)
         terms = sorted(((w, key) for key, ent in targets.items() for w in ent["match"]), key=lambda p: -len(p[0]))
         self._terms = [(re.compile(r"(?<![A-Za-z])" + re.escape(w) + r"(?![A-Za-z])", re.I), key) for w, key in terms]
         self.mods = [self._analyze(row) for row in mods]
+        self.arcanes = [self._analyze(row) for row in arcanes or []]
+        self.rows = self.mods + self.arcanes
         self._by_en = {}
         self._by_uid = {}
         for row in self.mods:
@@ -240,7 +254,33 @@ class ModStats:
         texts = [row["en"], row["ja"], row["desc_en"], row["desc_ja"]]
         texts += [s for lns in row["stats_en"] + row["stats_ja"] for s in lns]
         targets = list(dict.fromkeys(k for ln in lines for k in ln["targets"]))
-        return {**row, "lines": lines, "targets": targets, "_hay": fold_case("\n".join(texts))}
+        return {**row, "kind": row.get("kind") or "mod", "lines": lines, "targets": targets,
+                "_hay": fold_case("\n".join(texts)), "_names": (norm(row["en"]), norm(row["ja"]))}
+
+    def _usable(self, row: dict, kinds: set[str] | None, groups: set[str] | None) -> bool:
+        """種類・区分のチェックに入る行か(None は全部)"""
+        return (kinds is None or row["kind"] in kinds) and (groups is None or bool(set(row["groups"]) & groups))
+
+    def suggest_names(self, query: str, kinds: set[str] | None = None, groups: set[str] | None = None,
+                      limit: int = 10) -> list[dict]:
+        """名前(ja・en。ひらがな・全角半角・記号の違いは無視)に部分一致する MOD・アルケイン [{kind, en, ja}]。
+        完全一致・前方一致を先に、あとは並びの順"""
+        q = norm(query)
+        if not q:
+            return []
+        hits = []
+        for idx, row in enumerate(self.rows):
+            names = row["_names"]
+            if self._usable(row, kinds, groups) and any(q in n for n in names):
+                hits.append((q not in names, not any(n.startswith(q) for n in names), idx))
+        return [{"kind": self.rows[idx]["kind"], "en": self.rows[idx]["en"], "ja": self.rows[idx]["ja"]}
+                for *_, idx in sorted(hits)[:limit]]
+
+    def find_name(self, name: str, kind: str = "") -> dict:
+        """英名(大文字小文字は区別しない)で1件引く。kind が空ならどちらの種類でも。結果の形は find と同じ"""
+        key = name.strip().lower()
+        rows = [r for r in self.rows if r["en"].lower() == key and (not kind or r["kind"] == kind)][:1]
+        return self._result(rows, rows, None)
 
     def suggest(self, query: str, limit: int = 10) -> list[dict]:
         """影響先の候補(表示名の ja・en のどちらかに部分一致。完全一致・前方一致を先に、あとは辞書の並び)"""
@@ -254,16 +294,21 @@ class ModStats:
                 hits.append((q not in names, not any(n.startswith(q) for n in names), idx, key))
         return [{"key": key, "ja": self.targets[key]["ja"], "en": self.targets[key]["en"]} for *_, key in sorted(hits)[:limit]]
 
-    def find(self, target: str = "", query: str = "", groups: set[str] | None = None, limit: int = MOD_STATS_LIMIT) -> dict:
-        """影響先キー(target)か全文(query。部分一致)で探す。どちらも空なら区分の中の全部。groups は区分キー(None は全部)"""
+    def find(self, target: str = "", query: str = "", groups: set[str] | None = None, limit: int = MOD_STATS_LIMIT,
+             kinds: set[str] | None = None) -> dict:
+        """影響先キー(target)か全文(query。部分一致)で探す。どちらも空なら区分の中の全部。
+        groups は区分キー・kinds は種類(mod・arcane)。どちらも None は全部"""
         if target and target not in self.targets:
             raise TextError(txt("err.modstats.target", name=target))
         q = fold_case(query.strip())
-        rows = [r for r in self.mods
-                if (groups is None or set(r["groups"]) & groups)
+        rows = [r for r in self.rows
+                if self._usable(r, kinds, groups)
                 and (target in r["targets"] if target else (q in r["_hay"] if q else True))]
         tgt = {"key": target, **{k: self.targets[target][k] for k in ("ja", "en")}} if target else None
-        shown = rows[:limit]
+        return self._result(rows, rows[:limit], tgt, limit)
+
+    def _result(self, rows: list[dict], shown: list[dict], tgt: dict | None, limit: int = MOD_STATS_LIMIT) -> dict:
+        """検索の結果の形(表示する行・件数・選んだ影響先・表示する影響先の表示名)"""
         used = dict.fromkeys(k for r in shown for k in r["targets"])  # 表示する行の影響先の表示名(画面が列の見出しに使う)
         names = {k: {"ja": self.targets[k]["ja"], "en": self.targets[k]["en"]} for k in used}
         return {"rows": [_public(r) for r in shown], "total": len(rows), "limit": limit, "target": tgt, "names": names}
@@ -278,6 +323,15 @@ def is_conditional(line_en: str) -> bool:
     return any(p.search(line_en) for p in MOD_COND_PATTERNS)
 
 
+def parse_kinds(text: str) -> set[str] | None:
+    """"mod,arcane" -> 種類の集合(空なら None = 全部)。知らない種類は TextError"""
+    keys = {k.strip() for k in (text or "").split(",") if k.strip()}
+    bad = sorted(keys - set(STAT_KINDS))
+    if bad:
+        raise TextError(txt("err.modstats.kind", name=", ".join(bad)))
+    return keys or None
+
+
 def parse_groups(text: str) -> set[str] | None:
     """"warframe,primary" -> 区分キーの集合(空なら None = 全部)。知らないキーは TextError"""
     keys = {k.strip() for k in (text or "").split(",") if k.strip()}
@@ -288,8 +342,9 @@ def parse_groups(text: str) -> set[str] | None:
 
 
 def load_mod_stats(d: Path) -> ModStats | None:
-    """mod_stats.json と影響先の辞書を読む。mod_stats.json が無い・読めなければ None(辞書が無ければ影響先なしで全文検索だけ)"""
-    raw = gamedata.read_mod_stats(d)
-    if raw is None:
+    """mod_stats.json・arcane_stats.json と影響先の辞書を読む。どちらも無い・読めなければ None
+    (片方だけならその種類だけ。辞書が無ければ影響先なしで名前・全文検索だけ)"""
+    raw_mods, raw_arcanes = gamedata.read_mod_stats(d), gamedata.read_arcane_stats(d)
+    if raw_mods is None and raw_arcanes is None:
         return None
-    return ModStats(check_mods(raw), check_targets(appdata.read_mod_targets()))
+    return ModStats(check_mods(raw_mods), check_targets(appdata.read_mod_targets()), check_arcanes(raw_arcanes))

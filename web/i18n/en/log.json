@@ -29,6 +29,8 @@
   "log.paths.failed": "Could not build the internal path dictionary: {e}  * the previous data is used if there is any",
   "log.modstats.done": "Mod effect data: {n}",
   "log.modstats.failed": "Could not build the mod effect data: {e}  * the previous data is used if there is any",
+  "log.arcstats.done": "Arcane effect data: {n}",
+  "log.arcstats.failed": "Could not build the arcane effect data: {e}  * the previous data is used if there is any",
   "log.recipes.done": "Crafting data: {n} blueprints",
   "log.recipes.failed": "Could not build the crafting data: {e}  * the previous data is used if there is any",
   "log.fetching.regions": "Fetching node names (ExportRegions)...",

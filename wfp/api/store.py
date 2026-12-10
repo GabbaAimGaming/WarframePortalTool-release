@@ -10,7 +10,7 @@ from pathlib import Path
 from wfp.core.arbitration import Schedule, load_schedule
 from wfp.core.i18n import render_ja, txt
 from wfp.core.const import (
-    ARBYS_FILE, BUILDER_FILE, CLAN_FILE, DROPS_FILE, MOD_STATS_FILE, MOD_TARGETS_FILE, NAMES_FILE, OTHER_FILE, RECIPES_FILE, RIVENS_FILE,
+    ARBYS_FILE, ARCANE_STATS_FILE, BUILDER_FILE, CLAN_FILE, DROPS_FILE, MOD_STATS_FILE, MOD_TARGETS_FILE, NAMES_FILE, OTHER_FILE, RECIPES_FILE, RIVENS_FILE,
     WFCD_DIR, JST, ITEM_PATHS_FILE, WORLDSTATE_FILE,
 )
 from wfp.core.loader import load_drops, load_recipes, load_resurgence, load_rivens, load_sources, vendor_choices
@@ -134,8 +134,8 @@ class Store:
         self._offer_choices = None
 
     def mod_stats(self) -> ModStats | None:
-        """MOD 効果検索のデータ。mod_stats.json か影響先の辞書(同梱の targets.json)が変われば読み直す"""
-        files = (self.d / MOD_STATS_FILE, appdata.mod_stats_dir() / MOD_TARGETS_FILE)
+        """MOD/アルケイン検索のデータ。mod_stats.json・arcane_stats.json か影響先の辞書(同梱の targets.json)が変われば読み直す"""
+        files = (self.d / MOD_STATS_FILE, self.d / ARCANE_STATS_FILE, appdata.mod_stats_dir() / MOD_TARGETS_FILE)
         return self.derived("@mod_stats", file_stamp(*files), lambda: load_mod_stats(self.d))
 
     def recipes(self) -> Recipes:

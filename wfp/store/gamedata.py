@@ -10,7 +10,7 @@ from pathlib import Path
 from wfp.core.errors import TextError, TextFailure
 from wfp.core.i18n import txt
 from wfp.core.const import (
-    ARBYS_FILE, BUILDER_FILE, DROPS_FILE, EXPORT_EXTRA_LANGS, ITEM_PATHS_FILE, LANG_NAMES_FILE, MOD_STATS_FILE, NAMES_FILE, OFFERS_FILE,
+    ARBYS_FILE, ARCANE_STATS_FILE, BUILDER_FILE, DROPS_FILE, EXPORT_EXTRA_LANGS, ITEM_PATHS_FILE, LANG_NAMES_FILE, MOD_STATS_FILE, NAMES_FILE, OFFERS_FILE,
     RECIPES_FILE, REGIONS_FILE, RIVENS_FILE, WFCD_DIR, WFCD_EXTRA, WORLDSTATE_FILE,
 )
 from wfp.store import datadir
@@ -122,6 +122,15 @@ def read_mod_stats(d: Path) -> dict | None:
 
 def save_mod_stats(d: Path, data: dict) -> None:
     _write_json(d / MOD_STATS_FILE, data)
+
+
+def read_arcane_stats(d: Path) -> dict | None:
+    """arcane_stats.json(MOD/アルケイン検索のアルケインの効果。データ更新で Export から作る)。無い・読めなければ None(形の検査は core.modstats)"""
+    return _read_dict(d / ARCANE_STATS_FILE)
+
+
+def save_arcane_stats(d: Path, data: dict) -> None:
+    _write_json(d / ARCANE_STATS_FILE, data)
 
 
 def read_recipes(d: Path) -> dict | None:
