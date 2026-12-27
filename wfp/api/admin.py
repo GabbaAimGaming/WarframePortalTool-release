@@ -1,6 +1,8 @@
 """画面向け API: 管理(データの状態・データ更新・入手先に出す商人・利用者データの書き出しと取り込み)。PC・タブレットで共用。ツールの手動の更新は PC 版だけなので wfp/api/app"""
 from __future__ import annotations
 
+import sqlite3
+
 from wfp.api.store import ApiError, Store, file_stamp, mtime_jst
 from wfp.core import offers, update
 from wfp.core.common import app_version
@@ -8,9 +10,18 @@ from wfp.core.errors import TextError, error_text
 from wfp.core.i18n import txt
 from wfp.core.log import collect_log, say
 from wfp.core.const import DROPS_FILE, ITEM_PATHS_FILE, RIVENS_FILE, WFCD_DIR, WFCD_EXTRA
+from wfp.core.quests import quest_pages
 from wfp.core.riven import update_rivens
 from wfp.fetch import logos
 from wfp.store import gamedata, userdata, userdb
+
+
+def _quest_pages(store: Store) -> dict[str, bool]:
+    """クエストを終えるまで出さないページ -> 出してよいか(利用者データが読めなければ、どれも出さない)"""
+    try:
+        return quest_pages(userdata.load_quests_done(store.d))
+    except (userdb.UserDbError, sqlite3.Error):
+        return quest_pages(set())
 
 
 def status(store: Store) -> dict:
@@ -44,6 +55,9 @@ def status(store: Store) -> dict:
         "offers_updated": mtime_jst(gamedata.offers_path(store.d)) if gamedata.offers_path(store.d).exists() else None,
         "offers_count": src.offer_count if src else 0,
         "offers_plus": update.offers_plus(store.d),  # データ更新で Export Plus も取るか(画面のチェックの初期値)
+        "kim_updated": mtime_jst(gamedata.kim_index_path(store.d)) if gamedata.kim_index_path(store.d).exists() else None,
+        "kim_on": update.kim_on(store.d),  # データ更新で KIM の会話も取るか(画面のチェックの初期値)
+        "quest_pages": _quest_pages(store),  # web/menu.html の pageVisible が見る
         "has_logo": logos.find_logos_dir(store.d) is not None,
         "version": app_version(),
     }
@@ -69,21 +83,31 @@ def update_langs(body) -> tuple[str, ...]:
     return (lang,)
 
 
+def _want(body, name: str, error: str) -> bool | None:
+    """データ更新の本文の、追加で取るかの指定(任意)。無ければ None(前に覚えた値を使う)。真偽値でなければ 400(文のキー error)"""
+    want = body.get(name)
+    if want is not None and not isinstance(want, bool):
+        raise ApiError(txt(error))
+    return want
+
+
 def update_plus(body) -> bool | None:
-    """データ更新の本文 {"plus": true}(任意)から、Export Plus(シンジケート・クエスト報酬・商人)も取るかを取り出す。
-    無ければ None(前に覚えた値を使う。update.resolve_plus)。真偽値でなければ 400"""
-    plus = body.get("plus")
-    if plus is not None and not isinstance(plus, bool):
-        raise ApiError(txt("err.update.plus"))
-    return plus
+    """データ更新の本文 {"plus": true}(任意)から、Export Plus(シンジケート・クエスト報酬・商人)も取るかを取り出す(update.resolve_plus)"""
+    return _want(body, "plus", "err.update.plus")
 
 
-def run_update(store: Store, langs: tuple[str, ...] = (), plus: bool | None = None) -> dict:
-    """データ更新。langs は画面で選んでいる言語(update_langs)、plus は Export Plus も取るか(update_plus)。返り値は run_update_rivens と同じ形"""
+def update_kim(body) -> bool | None:
+    """データ更新の本文 {"kim": true}(任意)から、KIM の会話も取るかを取り出す(update.resolve_kim)"""
+    return _want(body, "kim", "err.update.kim")
+
+
+def run_update(store: Store, langs: tuple[str, ...] = (), plus: bool | None = None, want_kim: bool | None = None) -> dict:
+    """データ更新。langs は画面で選んでいる言語(update_langs)、plus は Export Plus も取るか(update_plus)、
+    want_kim は KIM の会話も取るか(update_kim)。返り値は run_update_rivens と同じ形"""
     ok = True
     with collect_log() as lines:
         try:
-            update.update_all(store.d, langs, plus)
+            update.update_all(store.d, langs, plus, want_kim)
         except update.UpdateFailed as e:
             ok = False
             say(error_text(e))
@@ -123,7 +147,7 @@ def set_offer_vendor(store: Store, body: dict) -> dict:
 
 def _run_update(store: Store, body: dict) -> dict:
     """POST /api/update: 本文を先に検査してからデータ更新する"""
-    return run_update(store, update_langs(body), update_plus(body))
+    return run_update(store, update_langs(body), update_plus(body), update_kim(body))
 
 
 # (メソッド, パス) -> 処理。c はリクエスト(wfp/api/server.py の Request)

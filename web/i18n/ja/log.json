@@ -59,5 +59,11 @@
   "log.offers.done": "シンジケート・クエスト報酬・商人: {n} 件",
   "log.offers.failed": "シンジケート・クエスト報酬・商人の入手先を取得できませんでした: {e}  ※前回取得分があればそれを使います",
   "log.offers.removed": "シンジケート・クエスト報酬・商人の入手先(Export Plus)を取らない設定なので、前回取った分を消しました",
-  "log.offers.pref_failed": "Export Plus を取るかの設定を保存できませんでした: {e}  ※今回は指定どおりに取得します"
+  "log.offers.pref_failed": "Export Plus を取るかの設定を保存できませんでした: {e}  ※今回は指定どおりに取得します",
+  "log.kim.fetching": "KIM の会話を取得しています(非公式のデータ)...",
+  "log.kim.done": "KIM の会話: {n} 件(フラグ {f} 個)",
+  "log.kim.current": "KIM の会話は最新のものを取得済みです",
+  "log.kim.failed": "KIM の会話を取得できませんでした: {e}  ※前回取得分があればそれを使います",
+  "log.kim.removed": "KIM の会話を取らない設定なので、前回取った分を消しました",
+  "log.kim.pref_failed": "KIM の会話を取るかの設定を保存できませんでした: {e}  ※今回は指定どおりに取得します"
 }

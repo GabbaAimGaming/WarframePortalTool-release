@@ -63,6 +63,27 @@ def _clean_offer_prefs(raw) -> dict[str, bool]:
     return {"plus": plus if isinstance(plus, bool) else False}
 
 
+# kim_prefs: データ更新で KIM の会話(非公式)も取るか {"fetch": true/false}。無ければ取らない
+def _clean_kim_prefs(raw) -> dict[str, bool]:
+    fetch = _as_dict(raw).get("fetch")
+    return {"fetch": fetch if isinstance(fetch, bool) else False}
+
+
+def _clean_values(raw) -> dict:
+    """KIM の記録の値の表: フラグ -> 真偽値・カウンター -> 整数"""
+    return {k: v for k, v in _as_dict(raw).items() if isinstance(k, str) and isinstance(v, int)}
+
+
+# kim_log: 終えた KIM の会話の記録(終えた順。1件の形は core/kimlog)。形の合わないもの・同じ会話の2件めは捨てる
+def _clean_kim_log(raw) -> list[dict]:
+    rows = {}
+    for row in raw:
+        if isinstance(row, dict) and isinstance(row.get("id"), str) and type(row.get("chem")) is int:
+            rows.setdefault(row["id"], {"id": row["id"], "chem": row["chem"], "effects": _clean_values(row.get("effects")),
+                                        "seen": _clean_values(row.get("seen")), "odd": row.get("odd") is True})
+    return list(rows.values())
+
+
 # 種類ごとの読み出すときの検査(load_* と editing で同じものを使う)
 #   mods_owned: 所持にした MOD の英語名(小文字)  mastered: マスター済みにした項目の id
 #   mods_confirmed: 画面の読み取りの「要確認」から利用者が所持と確定した MOD の英語名(小文字)。読み取りで飛ばす(2026-11-23)
@@ -74,6 +95,8 @@ def _clean_offer_prefs(raw) -> dict[str, bool]:
 #   ocr_prefs: 文字認識のエンジンと高精度エンジンの段 {"engine", "tier"}(2026-11-20)
 #   offer_vendors: 入手先に出す商人の選択 {商人のキー: true/false}
 #   offer_prefs: データ更新で Export Plus も取るか {"plus": true/false}
+#   kim_prefs: データ更新で KIM の会話も取るか {"fetch": true/false}(2026-12-23)
+#   kim_log: 終えた KIM の会話の記録(2026-12-23)
 _CLEANERS = {
     "cycles": _clean_cycles,
     "mods_owned": lambda raw: {x.lower() for x in raw},
@@ -83,6 +106,7 @@ _CLEANERS = {
     "builds": lambda raw: [b for b in raw if isinstance(b, dict)],
     "todo": lambda raw: [b for b in raw if isinstance(b, dict)],  # 項目の中身の検査は core/todo の clean_items(store は core の機能ロジックを使わない)
     "duviri_adjust": _as_dict, "baro_seen": _as_dict, "ocr_prefs": _clean_ocr_prefs, "offer_vendors": _clean_choices, "offer_prefs": _clean_offer_prefs,
+    "kim_prefs": _clean_kim_prefs, "kim_log": _clean_kim_log,
 }
 
 
@@ -199,3 +223,17 @@ def load_offer_vendors(d: Path) -> dict[str, bool]:
 def load_offer_prefs(d: Path) -> dict[str, bool]:
     """データ更新で Export Plus も取るか {"plus": true/false}(保存していなければ false)"""
     return _load(d, "offer_prefs")
+
+
+def load_kim_prefs(d: Path) -> dict[str, bool]:
+    """データ更新で KIM の会話も取るか {"fetch": true/false}(保存していなければ false)"""
+    return _load(d, "kim_prefs")
+
+
+def load_kim_log(d: Path) -> list[dict]:
+    """終えた KIM の会話の記録(終えた順。形は core/kimlog)"""
+    return _load(d, "kim_log")
+
+
+def save_kim_log(d: Path, log: list[dict]) -> None:
+    userdb.write_kind(d, "kim_log", log)

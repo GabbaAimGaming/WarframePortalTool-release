@@ -59,5 +59,11 @@
   "log.offers.done": "Syndicates, quest rewards and vendors: {n} items",
   "log.offers.failed": "Could not fetch Syndicate, quest reward and vendor sources: {e}  * the previous data is used if there is any",
   "log.offers.removed": "Export Plus is turned off, so the Syndicate, quest reward and vendor sources fetched before were removed",
-  "log.offers.pref_failed": "Could not save whether to fetch Export Plus: {e}  * this fetch follows the current choice"
+  "log.offers.pref_failed": "Could not save whether to fetch Export Plus: {e}  * this fetch follows the current choice",
+  "log.kim.fetching": "Fetching KIM conversations (unofficial data)...",
+  "log.kim.done": "KIM conversations: {n} ({f} flags)",
+  "log.kim.current": "The latest KIM conversations are already here",
+  "log.kim.failed": "Could not fetch KIM conversations: {e}  (data from the last fetch is used if available)",
+  "log.kim.removed": "KIM conversations are set not to be fetched, so what was fetched before was removed",
+  "log.kim.pref_failed": "Could not save whether to fetch KIM conversations: {e}  (fetching as chosen this time)"
 }

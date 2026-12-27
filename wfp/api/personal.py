@@ -21,7 +21,7 @@ from wfp.core.devbuilds import adopt_entry, dev_build_list, find_dev_build
 from wfp.core.helminth import subsume_list
 from wfp.core.mastery import add_source_cats, mastery_items, mastery_table, vaulted_owners
 from wfp.core.mods import mod_table
-from wfp.core.quests import QuestNotFound, quest_items, quest_summary, quest_table, set_quests_done
+from wfp.core.quests import QuestNotFound, quest_items, quest_pages, quest_summary, quest_table, set_quests_done
 from wfp.core import todo
 from wfp.drops.search import find_sources, part_sources, parts_by_owner
 from wfp.store import appdata, build_images, gamedata, userdata
@@ -142,7 +142,7 @@ def set_quests(store: Store, body: dict) -> dict:
         done.clear()
         done.update(new)
     rows = quest_table(names, done)  # 状態は前提の完了で変わるので、一覧ごと返す
-    return {"rows": rows, "summary": quest_summary(rows)}
+    return {"rows": rows, "summary": quest_summary(rows), "pages": quest_pages(done)}  # pages: クエストを終えると出るページ(メニューを描き直す)
 
 
 def _utc_now() -> datetime:

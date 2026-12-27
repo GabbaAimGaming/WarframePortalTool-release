@@ -21,7 +21,7 @@ from pathlib import Path
 
 from wfp.core.errors import TextError
 from wfp.core.i18n import name_txt, txt
-from wfp.core.const import QUEST_CATS, QUEST_FLOW_FILE, QUEST_JUNCTION_PREFIX
+from wfp.core.const import PAGE_QUESTS, QUEST_CATS, QUEST_FLOW_FILE, QUEST_JUNCTION_PREFIX
 from wfp.core.names import Names
 from wfp.store import appdata
 
@@ -213,6 +213,11 @@ def item_name(it: dict) -> dict:
     if it["kind"] == "junction":
         return txt("quest.junction", to=name_txt("planet.", it["to"]))
     return {"l": {"en": it["en"], "ja": it["ja"]}}
+
+
+def quest_pages(done: set[str]) -> dict[str, bool]:
+    """クエストを終えるまで出さないページ(PAGE_QUESTS)-> 出してよいか"""
+    return {page: quest in done for page, quest in PAGE_QUESTS.items()}
 
 
 def set_quests_done(items: list[dict], done: set[str], ids: list[str], is_done: bool) -> set[str]:

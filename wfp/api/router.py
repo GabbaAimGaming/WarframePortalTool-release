@@ -13,13 +13,13 @@ from typing import Callable, NamedTuple
 from urllib.parse import parse_qs, urlparse
 
 import wfportal_builder as wb
-from wfp.api import admin, info, personal, qa, search, sim
+from wfp.api import admin, info, kim, personal, qa, search, sim
 from wfp.api.store import ApiError, Raw, Store
 from wfp.core.const import IMAGE_MAX_BYTES, REQUEST_MAX_BYTES
 from wfp.core.i18n import txt
 from wfp.store import gamedata, userdb
 
-COMMON_GROUPS = (search, personal, info, admin, sim, qa)  # PC 版・タブレット版の両方で集めるグループ
+COMMON_GROUPS = (search, personal, info, admin, sim, qa, kim)  # PC 版・タブレット版の両方で集めるグループ
 
 
 class Routes(NamedTuple):

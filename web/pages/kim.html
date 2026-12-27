@@ -1,0 +1,527 @@
+<!-- ページ「KIM 会話チェッカー」(id kim): 表示部(view = <section id="view-kim">)と処理(script)。β版。クエスト「ヘックス」を完了にすると出る。
+     wfp/api/pages.py の PAGE_FILES の順で、ctrl.html の INCLUDE:pages#view / pages#script に差し込まれる。
+     複数のページで使う部品は web/parts.html、全体の CSS は web/view.html(このページだけの CSS は PART:style に書ける) -->
+<!-- PART:view -->
+      <!-- KIM 会話チェッカー(一覧 #kim-list = 会話 #kim-convos・フラグ #kim-flags と、会話の中 #kim-convo を切り替える) -->
+      <section id="view-kim" hidden>
+        <div id="kim-list">
+          <h2 data-i18n="page.kim">KIM 会話チェッカー</h2>
+          <p class="lead" data-i18n="kim.lead">会話ごとに、もらえる好感度と立つフラグ、そのための選び方を確認できます。</p>
+          <div class="seg" id="kim-tabs" role="group" data-i18n-aria="kim.tabs" aria-label="一覧の種類"></div>
+          <div class="seg" id="kim-packs" role="group" data-i18n-aria="kim.packs" aria-label="チャットの区分"></div>
+          <div id="kim-convos">
+          <div class="seg" id="kim-chars" role="group" data-i18n-aria="kim.chars" aria-label="キャラ"></div>
+          <div class="row kim-opt"><label class="chk"><input type="checkbox" id="kim-only"> <span data-i18n="kim.only">好感度がもらえる会話だけ</span></label></div>
+          <div class="summary" id="kim-total"></div>
+          <div class="err" id="kim-clear-err" role="alert"></div>
+          <div id="kim-ranks"></div>
+          <div class="row kim-clear" id="kim-clear-box"><button type="button" class="btn danger" id="kim-clear"></button></div>
+          </div>
+          <div id="kim-flags" hidden>
+            <div class="seg" id="kim-fchars" role="group" data-i18n-aria="kim.chars" aria-label="キャラ"></div>
+            <div class="row kim-opt"><input type="text" class="search" id="kim-fq" data-i18n-placeholder="kim.flags.placeholder" placeholder="フラグの名前で絞り込み" autocomplete="off">
+              <select id="kim-fkind" data-i18n-aria="kim.flags.kind" aria-label="フラグの種類"></select></div>
+            <div class="summary" id="kim-fsum"></div>
+            <div id="kim-fout"></div>
+          </div>
+        </div>
+        <div id="kim-convo" hidden>
+          <div class="kim-top" id="kim-head"></div>
+          <div class="row kim-opt"><label class="chk"><input type="checkbox" id="kim-full"> <span data-i18n="kim.full">本文を全部表示(ネタバレあり)</span></label></div>
+          <div class="err" id="kim-err" role="alert"></div>
+          <div id="kim-record"></div>
+          <div id="kim-before"></div>
+          <div class="seg" id="kim-views" role="group" data-i18n-aria="kim.views" aria-label="表示"></div>
+          <div id="kim-body"></div>
+        </div>
+        <p class="note" id="kim-source"></p>
+      </section>
+<!-- PART:script -->
+/* ---------- KIM 会話チェッカー ---------- */
+/* 一覧は GET /api/kim(見せてよいキャラ・会話だけ)、会話の中は POST /api/kim/convo、1手ずつは POST /api/kim/step。道の計算は全部サーバー(core/kimroute)。
+   kimNow = 開いている会話の状態(null なら一覧): id・known(分かっている前提)・view(patterns / step)・data・step・picks・open(選び方を開いたパターン)・flag */
+let kimData = null, kimPack = "", kimChar = "", kimNow = null;
+const kimArming = createArming(() => renderKimRecord());  // 記録を消す2段階の確認(parts.html)
+const kimGuard = latestGuard();
+/* フラグの一覧: tab = 一覧の種類(convos / flags)・kimFlags = GET /api/kim/flags の flags・絞り込みと開いている行 kimFlagView。
+   kimStack = リンクで移る前の画面(「戻る」で、前提や途中の選択もそのまま戻す) */
+const KIM_FLAG_KINDS = { later: r => r.later, cross: r => r.cross, outside: r => r.outside, unchecked: r => !r.checked, all: () => true };
+let kimTab = "convos", kimFlags = null, kimFlagView = { char: "", q: "", kind: "later", open: new Set() }, kimStack = [];
+/* 会話の一覧(id → 会話)。kimData を受け取ったときに作る(setKimData)。グループチャットは2つの区分に分かれるので、会話に区分 pack も持たせる */
+let kimMap = new Map();
+const kimAll = () => [...kimMap.values()];
+const kimFind = id => kimMap.get(id);
+const kimPackNow = () => kimData.packs.find(p => p.key === kimPack);
+/** その会話のある区分・キャラを選ぶ */
+function pickKimPlace(v) { kimPack = v.pack; kimChar = v.char; }
+const kimCharName = key => hasText("kim.char." + key) ? t("kim.char." + key) : key;
+/** 会話の呼び名。full = ランクも付ける(一覧の外で使う) */
+function kimName(v, full = true) {
+  if (v.group === "rank" && v.num == null) return fmt("kim.name.rankup", { r: v.rank });
+  if (v.group === "rank") return full ? fmt("kim.name.full", { r: v.rank, n: v.num }) : fmt("kim.name.rank", { n: v.num });
+  if (v.group === "birthday" && v.num != null) return fmt("kim.name.birthday", { n: v.num }) + (v.who ? ` (${v.who})` : "");
+  return v.name;
+}
+/** 会話の本文: 絵文字の記号 <RETRO_EMOJI_名前> を絵文字にする(表は core/const の KIM_EMOJI。無い名前は「[絵文字]」) */
+const KIM_EMOJI = new Map(CONST.KIM_EMOJI);
+const kimText = text => nameByLang(text).replace(/<RETRO_EMOJI_(\w+)>/g, (all, name) => KIM_EMOJI.get(name) || t("kim.emoji"));
+/** 1キャラぶんの会話を見出しごとに分ける([[ランクか group, 会話の並び]])。一覧と「前」「次」はどちらもこの順 */
+const KIM_GROUP_ORDER = ["birthday", "story", "other"];
+function kimGroups(rows) {
+  const ranks = [...new Set(rows.map(v => v.rank).filter(r => r != null))].sort((a, b) => a - b);
+  return [...ranks, ...KIM_GROUP_ORDER].map(key => [key, rows.filter(v => (v.rank ?? v.group) === key)]).filter(([, list]) => list.length);
+}
+/** 会話へのリンクの並び({ids, hidden})。まだ見せられない会話は数だけ */
+function kimLinks(ref) {
+  const here = kimNow ? kimFind(kimNow.id).char : "";  // フラグの一覧ではいつもキャラの名前を付ける
+  return ref.ids.map(id => { const v = kimFind(id);
+    return v ? `<button type="button" class="kim-link" data-kim="${esc(id)}">${esc((v.char === here ? "" : kimCharName(v.char) + " ") + kimName(v))}</button>` : ""; }).join("")
+    + (ref.hidden ? `<span>${esc(fmt("kim.hidden", { n: ref.hidden }))}</span>` : "");
+}
+const kimCount = v => fmt(v.capped ? "kim.patterns.more" : "kim.patterns", { n: v.patterns });
+
+/** フラグの表示名。まだ見せられない会話だけが変えるもの(secret)は、名前に先のキャラが出るので伏せる */
+const kimLabel = name => (kimNow.data?.secret || []).includes(name) || (kimNow.step?.secret || []).includes(name) ? t("kim.secret") : name;
+
+/** フラグの一覧で開くリンク(名前を伏せているものには付けない) */
+const kimJump = name => kimLabel(name) === name ? `<button type="button" class="kim-link" data-kjump="${esc(name)}">${esc(t("kim.flags.jump"))}</button>` : "";
+
+/* ----- 一覧 ----- */
+function kimRankHead(char, key) {
+  if (typeof key !== "number") return `<b>${esc(t("kim.group." + key))}</b>`;
+  const need = char.key === "Hex" ? null : char.ranks[key - 1];  // グループチャットのランクはシンジケートのランク
+  const text = !need || !(need.chem || need.convos) ? "" : fmt(need.chem ? "kim.rank.need" : "kim.rank.need.n", { chem: need.chem, n: need.convos });
+  return `<b>${esc(fmt("kim.rank", { r: key }))}</b><span>${esc(text)}</span>`;
+}
+function kimRow(v) {
+  const got = v.record, notes = [v.optional && t("kim.optional"), v.before && fmt("kim.before.n", { n: v.before }), v.after && fmt("kim.after.n", { n: v.after })].filter(Boolean);
+  return `<button type="button" class="kim-go" data-kim="${esc(v.id)}"><b>${got ? `<span class="kim-done" title="${esc(t("kim.done"))}">✓</span> ` : ""}${esc(kimName(v, false))}${got && got.review ? ` <span class="tag-cond">${esc(t("kim.review"))}</span>` : ""}</b>
+    <span class="${v.max ? "kim-max" : "kim-zero"}">${esc(got ? `+${got.chem} / ${v.max}` : v.max ? fmt("kim.max", { n: v.max }) : t("kim.max.none"))}</span><span class="kim-pat-n">${esc(kimCount(v))}</span>
+    ${notes.length ? `<small>${esc(notes.join(" / "))}</small>` : ""}</button>`;
+}
+function renderKimList() {
+  const pack = kimPackNow(), count = pack.chars.flatMap(c => c.convos).filter(v => v.record).length;
+  $("#kim-clear").textContent = fmt("kim.clear", { pack: t("kim.pack." + pack.key) }); $("#kim-clear").disabled = !count;
+  $("#kim-chars").innerHTML = pack.chars.map(c => `<button type="button" class="chip" data-kchar="${esc(c.key)}" aria-pressed="${c.key === kimChar}">${esc(kimCharName(c.key))}<small>${c.convos.length}</small></button>`).join("");
+  const char = pack.chars.find(c => c.key === kimChar);
+  $("#kim-total").innerHTML = `<span>${esc(fmt("kim.total.done", { n: char.convos.filter(v => v.record).length, all: char.convos.length }))}</span><span>${esc(fmt("kim.total.chem", { n: char.chem }))}</span>`;
+  const rows = char.convos.filter(v => !$("#kim-only").checked || v.max > 0);
+  const groups = kimGroups(rows);
+  $("#kim-ranks").innerHTML = groups.length ? `<div class="cards kim-cards">${groups.map(([key, list]) => `<div class="card"><header>${kimRankHead(char, key)}</header>${
+    list.map(kimRow).join("")}</div>`).join("")}</div>` : noData(t("kim.none"));
+}
+
+/* ----- 会話の中: 見出し・前提 ----- */
+function renderKimHead() {
+  const v = kimFind(kimNow.id), same = kimGroups(kimAll().filter(x => x.char === v.char && x.pack === v.pack)).flatMap(([, list]) => list), pos = same.findIndex(x => x.id === v.id), d = kimNow.data;
+  const move = (x, key) => `<button type="button" class="btn ghost" ${x ? `data-kim="${esc(x.id)}"` : "disabled"}>${esc(t(key))}</button>`;
+  $("#kim-head").innerHTML = `<div class="kim-title">${kimStack.length ? `<button type="button" class="btn ghost" data-kreturn="1">${esc(t("kim.return"))}</button>` : ""}<button type="button" class="btn ghost" id="kim-back">${esc(t("kim.back"))}</button><h2>${esc(kimCharName(v.char) + " " + kimName(v))}</h2></div>
+    <div class="kim-move">${move(same[pos - 1], "kim.prev")}${move(same[pos + 1], "kim.next")}</div>
+    ${d ? `<div class="summary"><span class="count">${esc(d.max ? fmt("kim.max", { n: d.max }) : t("kim.max.none"))}</span><span>${esc(kimCount({ capped: d.capped, patterns: d.patterns.length }))}</span></div>` : ""}`;
+}
+function kimBeforeRow(row) {
+  const now = kimNow.known[row.name], state = now === undefined ? "" : now ? "1" : "0";
+  const input = row.kind === "counter"
+    ? `<label class="kim-num"><span>${esc(t("kim.counter"))}</span> <input type="number" step="1" min="${-kimData.limit}" max="${kimData.limit}" data-kcount="${esc(row.name)}" value="${now ?? ""}"></label>`
+    : `<div class="seg">${[["", "kim.unknown"], ["1", "kim.yes"], ["0", "kim.no"]].map(([v, key]) => `<button type="button" class="chip" data-kflag="${esc(row.name)}" data-val="${v}" aria-pressed="${state === v}">${esc(t(key))}</button>`).join("")}</div>`;
+  const from = row.ids.length || row.hidden ? `${esc(t("kim.from"))}: ${kimLinks(row)}` : "";
+  return `<div class="kim-pre"><span class="kim-pre-name">${esc(kimLabel(row.name))} ${kimJump(row.name)}</span>${input}<div class="kim-from">${from}${row.outside ? esc(t("kim.outside")) : ""}</div></div>`;
+}
+function renderKimBefore() {
+  const rows = kimNow.data.before;
+  $("#kim-before").innerHTML = `<div class="card kim-box"><header><b>${esc(t("kim.before"))}</b>${rows.length ? `<span>${esc(t("kim.before.note"))}</span>` : ""}</header>${
+    rows.length ? `<div class="kim-pre"><label class="chk"><input type="checkbox" id="kim-fresh" ${pref.flag("wf-kim-fresh") ? "checked" : ""}> <span>${esc(t("kim.fresh"))}</span></label></div>` + rows.map(kimBeforeRow).join("") : `<p class="note">${esc(t("kim.before.none"))}</p>`}</div>`;
+}
+
+/* ----- 記録(「これで終えた」・編集・消す) ----- */
+const kimSolid = r => Object.entries(r.effects).filter(([, v]) => v !== 0);  // 差し引き 0 のカウンターは変えていないのと同じ
+const kimSameResult = (a, b) => a.chem === b.chem && kimSolid(a).length === kimSolid(b).length && kimSolid(a).every(([k, v]) => b.effects[k] === v);
+/** 編集の欄の1行: その会話が変えうるフラグは「変えない・立つ・下りる」、カウンターは増減 */
+function kimEditRow([name, vals], rec) {
+  const now = rec.effects[name], label = kimLabel(name);
+  if (vals[0] === "add") return `<label class="kim-edit"><span>${esc(label)}</span><input type="number" step="1" min="${-kimData.limit}" max="${kimData.limit}" data-kedit="${esc(name)}" value="${now ?? 0}"></label>`;
+  const opts = [["", "kim.edit.keep"], ...vals.map(v => [v ? "1" : "0", v ? "kim.edit.on" : "kim.edit.off"])], cur = now === undefined ? "" : now ? "1" : "0";
+  return `<label class="kim-edit"><span>${esc(label)}</span><select data-kedit="${esc(name)}">${opts.map(([v, key]) => `<option value="${v}"${v === cur ? " selected" : ""}>${esc(t(key))}</option>`).join("")}</select></label>`;
+}
+function kimEditForm(rec) {
+  const d = kimNow.data;
+  return `<div class="kim-edits"><label class="kim-edit"><span>${esc(t("kim.edit.chem"))}</span><select id="kim-edit-chem">${d.chems.map(n => `<option value="${n}"${n === rec.chem ? " selected" : ""}>+${n}</option>`).join("")}</select></label>
+    ${Object.entries(d.can).map(e => kimEditRow(e, rec)).join("")}</div>
+    <p class="note">${esc(t("kim.edit.note"))}</p>
+    <div class="row"><button type="button" class="btn" id="kim-edit-save">${esc(t("kim.edit.save"))}</button><button type="button" class="btn ghost" id="kim-edit-cancel">${esc(t("dlg.cancel"))}</button></div>`;
+}
+function renderKimRecord() {
+  const rec = kimNow && kimNow.data && kimNow.data.record, box = $("#kim-record");
+  if (!rec) { box.innerHTML = ""; return; }
+  const mark = (kimFind(kimNow.id) || {}).record || {}, chips = Object.entries(rec.effects).map(([k, v]) => `<span class="kim-flag ${v === false ? "off" : ""}">${esc(kimChange(k, v))}</span>`).join("");
+  const armed = kimArming.is(kimNow.id);
+  box.innerHTML = `<div class="card kim-box"><header><b>✓ ${esc(t("kim.done"))}</b><span>${esc(fmt("kim.chem", { n: rec.chem }))}</span></header><div class="kim-rec">
+    ${mark.review ? `<p class="kim-warn">${esc(t("kim.review.note"))}</p>` : ""}${rec.odd ? `<p class="kim-warn">${esc(t("kim.odd"))}</p>` : ""}
+    ${kimNow.edit ? kimEditForm(rec) : `<div class="kim-line">${chips || `<span class="kim-zero">${esc(t("kim.nochange"))}</span>`}<span class="kim-gap"></span>
+      ${mark.review ? `<button type="button" class="btn ghost" id="kim-keep">${esc(t("kim.review.ok"))}</button>` : ""}
+      <button type="button" class="btn ghost" id="kim-edit-open">${esc(t("kim.edit"))}</button>
+      <button type="button" class="btn danger${armed ? " armed" : ""}" id="kim-unrecord">${esc(t(armed ? "kim.unrecord.confirm" : "kim.unrecord"))}</button></div>`}</div></div>`;
+}
+/** 編集の欄の値を集める */
+function kimEdited() {
+  const effects = {};
+  document.querySelectorAll("#kim-record [data-kedit]").forEach(el => {
+    if (el.tagName === "SELECT") { if (el.value) effects[el.dataset.kedit] = el.value === "1"; }
+    else if (Number(el.value)) effects[el.dataset.kedit] = Number(el.value);
+  });
+  return { chem: Number($("#kim-edit-chem").value), effects };
+}
+/** 記録を変える API を呼び、一覧と開いている会話を新しい記録で読み直す(前提は記録から取り直す) */
+async function postKimLog(path, body, err_box) {
+  err_box.textContent = "";
+  try {
+    const r = await api("/api/kim/" + path, { method: "POST", body });
+    setKimData(r.list);
+    kimStack.forEach(s => { if (s.now) Object.assign(s.now, { stale: true, known: null, open: null, flag: null }); });
+    if (kimNow) { Object.assign(kimNow, { stale: true, known: null, open: null, flag: null, edit: false }); await loadKimConvo(); }
+    return r;
+  } catch (e) { err_box.textContent = e.message; return null; }
+}
+const saveKimRecord = ({ chem, effects }) => postKimLog("record", { id: kimNow.id, chem, effects }, $("#kim-err"));
+/** 会話クリア: 警告の小窓で確かめてから、開いている区分の記録を全部消す(2026-12-23 利用者の指定) */
+async function clearKimPack() {
+  const pack = kimPackNow(), name = t("kim.pack." + pack.key), n = pack.chars.flatMap(c => c.convos).filter(v => v.record).length;
+  const go = await appModal.show({
+    lines: [{ text: t("kim.clear.ask"), cls: "warn" }, { text: fmt("kim.clear.what", { pack: name, n }) }],
+    buttons: [{ label: t("dlg.cancel"), value: "", cls: "ghost" }, { label: t("kim.clear.go"), value: "go", cls: "danger" }],
+  });
+  if (go === "go") await postKimLog("clear", { pack: pack.key }, $("#kim-clear-err"));
+}
+
+/* ----- 会話の流れ(パターンの選び方と1手ずつで共用) ----- */
+const kimSign = n => (n > 0 ? "+" : "") + n;
+const kimChange = (name, val) => typeof val === "number" ? `${kimLabel(name)} ${kimSign(val)}` : fmt(val ? "kim.on" : "kim.off", { name: kimLabel(name) });
+function kimEvent(node) {
+  if (node.kind === "chem") return fmt("kim.chem", { n: node.add });
+  if (node.kind === "gift") return fmt("kim.gift", { chars: node.chars.map(kimCharName).join(", "), n: node.add });
+  return node.kind === "count" ? kimChange(node.counter, node.add) : kimChange(node.flag, node.kind === "set");
+}
+/** 通った節の並びをチャットの形に。本文を隠しているあいだは、相手のセリフを件数だけにする */
+function kimChat(trail, nodes) {
+  const full = $("#kim-full").checked, out = [];
+  let hidden = 0;
+  const flush = () => { if (hidden) out.push(`<div class="kim-hid">${esc(fmt("kim.says", { n: hidden }))}</div>`); hidden = 0; };
+  trail.map(num => nodes[num]).filter(Boolean).forEach(node => {
+    if (node.kind === "say" && !full) { hidden += 1; return; }
+    flush();
+    out.push(node.kind === "say" ? `<div class="kim-say">${node.who ? `<small>${esc(node.who)}</small>` : ""}${esc(kimText(node.text))}</div>`
+      : node.kind === "pick" ? `<div class="kim-mine">${esc(kimText(node.text))}</div>` : `<div class="kim-ev">${esc(kimEvent(node))}</div>`);
+  });
+  flush();
+  return `<div class="kim-chat">${out.join("")}</div>`;
+}
+
+/* ----- パターン ----- */
+function kimNeed([key, val]) {
+  const name = kimLabel(key);
+  if (typeof val === "boolean") return fmt(val ? "kim.need.yes" : "kim.need.no", { name });
+  const [low, high] = val;
+  return fmt(low == null ? "kim.need.max" : high == null ? "kim.need.min" : "kim.need.range", { name, low, high });
+}
+function kimFlagChip([name, val], num) {
+  const later = kimNow.data.later[name], weak = !later.ids.length && !later.hidden;
+  const on = kimNow.flag && kimNow.flag.num === num && kimNow.flag.name === name;
+  return `<button type="button" class="kim-flag ${val === false ? "off" : ""} ${weak ? "weak" : ""}" data-kinfo="${esc(name)}" data-num="${num}" aria-expanded="${!!on}">${esc(kimChange(name, val))}</button>`;
+}
+function kimInfo(name) {
+  const later = kimNow.data.later[name];
+  return `<div class="kim-info"><b>${esc(kimLabel(name))}</b><br>${later.ids.length || later.hidden ? `${esc(t("kim.later"))}: ${kimLinks(later)}` : esc(t("kim.later.none"))}<br>${kimJump(name)}</div>`;
+}
+function kimPattern(row) {
+  const effects = Object.entries(row.effects), needs = Object.entries(row.needs), open = kimNow.open === row.num, flag = kimNow.flag, rec = kimNow.data.record;
+  return `<div class="kim-pat"><div class="kim-line">${effects.map(e => kimFlagChip(e, row.num)).join("") || `<span class="kim-zero">${esc(t("kim.nochange"))}</span>`}
+      <span class="kim-gap"></span>${row.more ? `<span class="kim-zero">${esc(fmt("kim.more", { n: row.more }))}</span>` : ""}
+      <button type="button" class="btn ghost" data-kopen="${row.num}" aria-expanded="${open}">${esc(open ? t("kim.route.close") : fmt("kim.route", { n: row.picks.length }))}</button>
+      ${rec && kimSameResult(rec, row) ? `<span class="kim-done">✓ ${esc(t("kim.done"))}</span>` : `<button type="button" class="btn ghost" data-ksave="${row.num}">${esc(t(rec ? "kim.save.change" : "kim.save"))}</button>`}</div>
+    ${needs.length ? `<div class="kim-needs">${esc(fmt("kim.needs", { list: needs.map(kimNeed).join(" / ") }))}</div>` : ""}
+    ${flag && flag.num === row.num ? kimInfo(flag.name) : ""}${open ? kimChat(row.trail, kimNow.data.nodes) : ""}</div>`;
+}
+/** 出すパターン: 番号 num を付け、まとめるなら same が同じものは先頭(代表)だけにして残りの数 more を付ける */
+function kimPatternRows() {
+  const rows = kimNow.data.patterns.map((row, num) => ({ ...row, num, more: 0 }));
+  if (pref.flag("wf-kim-split")) return rows;
+  const first = new Map();
+  const rec = kimNow.data.record, mine = rec && rows.find(row => kimSameResult(rec, row));  // 記録したパターンは、まとめても見えるように代表にする
+  rows.forEach(row => { const top = first.get(row.same); if (!top) first.set(row.same, row); else if (row === mine) { row.more = top.more + 1; first.set(row.same, row); } else top.more += 1; });
+  return [...first.values()];
+}
+function renderKimPatterns() {
+  const rows = kimPatternRows(), chems = [...new Set(rows.map(row => row.chem))], d = kimNow.data;
+  const shut = chem => kimNow.shut[chem] ?? chem !== chems[0];  // 最初は最大だけ開く
+  $("#kim-body").innerHTML = `<label class="chk"><input type="checkbox" id="kim-merge" ${pref.flag("wf-kim-split") ? "" : "checked"}> <span>${esc(t("kim.merge"))}</span></label>
+    ${d.capped ? `<p class="note">${esc(t("kim.capped"))}</p>` : ""}
+    ${chems.map(chem => { const list = rows.filter(row => row.chem === chem);
+      return `<details class="kim-group${chem === d.max ? " best" : ""}" data-chem="${chem}"${shut(chem) ? "" : " open"}><summary>${esc(fmt("kim.group", { n: chem }))}${chem === d.max ? esc(t("kim.best")) : ""}<span>${esc(fmt("kim.patterns", { n: list.length }))}</span></summary>${list.map(kimPattern).join("")}</details>`; }).join("")}
+    <p class="note">${esc(t("kim.note"))}</p>`;
+}
+
+/* ----- 1手ずつ ----- */
+function kimAsk(step) {
+  const name = `data-kask="${esc(step.ask)}"`;
+  if (step.ask_kind === "counter") return `<p>${esc(fmt("kim.ask.counter", { name: kimLabel(step.ask) }))}</p><div class="row"><input type="number" step="1" min="${-kimData.limit}" max="${kimData.limit}" value="0" id="kim-ask-num" aria-label="${esc(kimLabel(step.ask))}"><button type="button" class="btn ghost" ${name} data-val="num">${esc(t("kim.ask.ok"))}</button></div>`;
+  return `<p>${esc(fmt("kim.ask", { name: kimLabel(step.ask) }))}</p><div class="row"><button type="button" class="btn ghost" ${name} data-val="1">${esc(t("kim.yes"))}</button><button type="button" class="btn ghost" ${name} data-val="0">${esc(t("kim.no"))}</button></div>`;
+}
+function renderKimStep() {
+  const step = kimNow.step;
+  if (!step) return;
+  const best = Math.max(0, ...(step.options || []).map(o => o.best));
+  const next = step.options ? `<div class="kim-opts">${step.options.map(o => `<button type="button" class="kim-pick${o.best === best ? " best" : ""}" data-kpick="${o.node}"><span>${esc(kimText(step.nodes[o.node].text))}</span><span>${esc(fmt("kim.ahead", { n: o.best }))}</span></button>`).join("")}</div>`
+    : step.ask ? kimAsk(step) : `<p><b>${esc(t("kim.end"))}</b> ${esc(fmt("kim.chem", { n: step.chem }))} ${kimNow.data && kimNow.data.record && kimSameResult(kimNow.data.record, step) ? `<span class="kim-done">✓ ${esc(t("kim.done"))}</span>` : `<button type="button" class="btn" id="kim-step-save">${esc(t(kimNow.data && kimNow.data.record ? "kim.save.change" : "kim.save"))}</button>`}</p>`;
+  $("#kim-body").innerHTML = `<div class="kim-line"><b>${esc(fmt("kim.sofar", { n: step.chem }))}</b><span class="kim-gap"></span>
+    <button type="button" class="btn ghost" id="kim-undo" ${kimNow.picks.length ? "" : "disabled"}>${esc(t("kim.undo"))}</button><button type="button" class="btn ghost" id="kim-reset" ${kimNow.picks.length ? "" : "disabled"}>${esc(t("kim.reset"))}</button></div>
+    ${kimChat(step.trail, step.nodes)}${next}`;
+}
+
+/* ----- フラグの一覧 ----- */
+const kimUse = (row, use) => row.uses[use] ? row.uses[use].ids.length + row.uses[use].hidden : 0;
+function kimFlagRows() {
+  const v = kimFlagView, q = v.q.trim().toLowerCase();
+  return kimFlags.filter(r => KIM_FLAG_KINDS[v.kind](r) && (!v.char || r.chars.includes(v.char)) && (!q || r.name.toLowerCase().includes(q)));
+}
+/** 開いた行の中身: 使い方ごとの会話へのリンク */
+function kimFlagBody(row) {
+  const uses = Object.keys(row.uses).map(use => `<dt>${esc(t("kim.use." + use))}</dt><dd>${kimLinks(row.uses[use])}</dd>`).join("");
+  return `<dl class="kv">${uses}</dl>${row.outside ? `<p class="note">${esc(t("kim.outside"))}</p>` : row.later ? "" : `<p class="note">${esc(t("kim.later.none"))}</p>`}`;
+}
+function kimFlagItem(row) {
+  const open = kimFlagView.open.has(row.name), makes = kimUse(row, "set") + kimUse(row, "add");
+  const tags = [row.kind === "counter" && "counter", row.outside && "outside", row.cross && "cross"].filter(Boolean);
+  const counts = [makes && fmt("kim.flags.makes", { n: makes }), kimUse(row, "reset") && fmt("kim.flags.resets", { n: kimUse(row, "reset") }), kimUse(row, "check") && fmt("kim.flags.checks", { n: kimUse(row, "check") })];
+  return `<details class="kim-frow" data-name="${esc(row.name)}"${open ? " open" : ""}><summary><b>${esc(row.name)}</b>${tags.map(k => `<span class="tag-mini">${esc(t("kim.flags.tag." + k))}</span>`).join("")}<small>${esc(counts.filter(Boolean).join(" / "))}</small>${row.now == null ? "" : `<span class="kim-nowval">${esc(fmt("kim.flags.now", { val: typeof row.now === "number" ? row.now : t(row.now ? "kim.yes" : "kim.no") }))}</span>`}</summary>
+    <div class="kim-fbody">${open ? kimFlagBody(row) : ""}</div></details>`;
+}
+function renderKimFlags() {
+  if (!kimFlags) return;
+  const v = kimFlagView, keys = [...new Set(kimData.packs.flatMap(p => p.chars.map(c => c.key)))], rows = kimFlagRows();
+  $("#kim-fchars").innerHTML = ["", ...keys].map(k => `<button type="button" class="chip" data-kfchar="${esc(k)}" aria-pressed="${v.char === k}">${esc(k ? kimCharName(k) : t("src.all"))}</button>`).join("");
+  $("#kim-fkind").innerHTML = Object.keys(KIM_FLAG_KINDS).map(k => `<option value="${k}"${v.kind === k ? " selected" : ""}>${esc(t("kim.flags.kind." + k))}</option>`).join("");
+  if ($("#kim-fq").value !== v.q) $("#kim-fq").value = v.q;
+  $("#kim-fsum").innerHTML = `<span>${esc(fmt("common.shown", { n: rows.length }))}</span>`;
+  $("#kim-fout").innerHTML = rows.length ? `<div class="kim-flist">${rows.map(kimFlagItem).join("")}</div>` : noData(t("kim.flags.none"));
+}
+/** フラグの一覧を読む(読んであれば描くだけ) */
+async function loadKimFlags() {
+  if (kimFlags) { renderKimFlags(); return; }
+  await loadInto($("#kim-fout"), () => api("/api/kim/flags"), r => { kimFlags = r.flags; renderKimFlags(); });
+}
+function openKimTab(tab) { kimTab = tab; kimStack = []; renderKim(); if (tab === "flags") loadKimFlags(); }
+
+/* ----- 行き来 ----- */
+/** 今の画面を覚えてから移る(会話へのリンク・フラグへのリンク) */
+function pushKim() { kimStack.push({ now: kimNow, tab: kimTab, view: { ...kimFlagView, open: new Set(kimFlagView.open) }, top: viewScrollTop() }); }
+async function returnKim() {
+  const last = kimStack.pop();
+  if (!last) return;
+  kimGuard();  // 移った先の読み込みの結果は使わない
+  kimNow = last.now; kimTab = last.tab; kimFlagView = last.view;
+  if (kimNow) pickKimPlace(kimFind(kimNow.id));
+  renderKim();
+  if (kimNow && (kimNow.stale || !kimNow.data)) await loadKimConvo();
+  else if (!kimNow && kimTab === "flags") await loadKimFlags();
+  scrollView({ top: last.top });
+}
+/** フラグの一覧で、そのフラグだけを出して開く */
+function jumpKimFlag(name) {
+  pushKim(); kimGuard();
+  kimNow = null; kimTab = "flags"; kimFlagView = { char: "", q: name, kind: "all", open: new Set([name]) };
+  renderKim(); scrollView(); loadKimFlags();
+}
+
+/* ----- 描き直し・読み込み ----- */
+function renderKimBody() {
+  $("#kim-views").innerHTML = ["patterns", "step"].map(v => `<button type="button" class="chip" data-kview="${v}" aria-pressed="${kimNow.view === v}">${esc(t("kim.view." + v))}</button>`).join("");
+  if (kimNow.view === "step") renderKimStep(); else renderKimPatterns();
+}
+function renderKim() {
+  if (!kimData) return;
+  $("#kim-source").textContent = kimData.ready ? fmt("kim.source", { game: kimData.game }) : "";
+  $("#kim-list").hidden = !!kimNow; $("#kim-convo").hidden = !kimNow;
+  $("#kim-only").closest(".row").hidden = !kimData.ready;
+  $("#kim-packs").hidden = !kimData.ready || kimTab !== "convos"; $("#kim-clear-box").hidden = !kimData.ready;
+  $("#kim-packs").innerHTML = kimData.packs.map(p => `<button type="button" class="chip" data-kpack="${p.key}" aria-pressed="${p.key === kimPack}">${esc(t("kim.pack." + p.key))}<small>${p.chars.flatMap(c => c.convos).filter(v => v.record).length} / ${p.chars.flatMap(c => c.convos).length}</small></button>`).join("");
+  $("#kim-convos").hidden = kimData.ready && kimTab !== "convos"; $("#kim-flags").hidden = !kimData.ready || kimTab !== "flags";
+  $("#kim-tabs").innerHTML = !kimData.ready ? "" : `${kimStack.length ? `<button type="button" class="chip" data-kreturn="1">${esc(t("kim.return"))}</button>` : ""}${
+    ["convos", "flags"].map(k => `<button type="button" class="chip" data-ktab="${k}" aria-pressed="${kimTab === k}">${esc(t("kim.tab." + k))}</button>`).join("")}`;
+  if (!kimData.ready) {
+    $("#kim-chars").innerHTML = ""; $("#kim-total").innerHTML = "";
+    $("#kim-ranks").innerHTML = `<p>${esc(t("kim.nodata"))}</p><button type="button" class="btn" data-go="update">${esc(t("kim.goupdate"))}</button>`;
+  } else if (!kimNow) { if (kimTab === "flags") renderKimFlags(); else renderKimList(); }
+  else { renderKimHead(); if (kimNow.data) { renderKimRecord(); renderKimBefore(); renderKimBody(); } }
+}
+/** 会話の中を読み直す(開いたとき・前提を変えたとき・1手進めたとき)。後から始めた読み込みの結果だけを使う */
+async function loadKimConvo() {
+  const fresh = kimGuard(), now = kimNow, stepping = now.view === "step";
+  const post = (path, more) => api("/api/kim/" + path, { method: "POST", body: { id: now.id, ...(now.known ? { known: now.known } : { fresh: pref.flag("wf-kim-fresh") }), ...more } });
+  $("#kim-err").textContent = "";
+  try {
+    const data = now.stale ? await post("convo") : now.data;
+    if (!fresh()) return;
+    now.known = now.known || { ...data.known };  // 開いたとき・記録を変えたあとは、前提を記録から分かる値にする
+    const step = stepping ? await post("step", { picks: now.picks }) : null;
+    if (!fresh()) return;
+    Object.assign(now, { data, step, stale: false });
+    if (step) now.picks.length = Math.min(now.picks.length, step.used);  // 前提を変えて、もう通れなくなった先の選択は捨てる
+    renderKim();
+  } catch (e) { if (fresh()) $("#kim-err").textContent = e.message; }
+}
+function openKim(id) {
+  kimNow = { id, known: null, edit: false, view: "patterns", data: null, stale: true, step: null, picks: [], open: null, flag: null, shut: {} };
+  pickKimPlace(kimFind(id)); kimArming.clear();
+  ["#kim-record", "#kim-before", "#kim-views", "#kim-body"].forEach(box => { $(box).innerHTML = ""; });
+  renderKim(); scrollView(); loadKimConvo();
+}
+function closeKim() { kimGuard(); kimNow = null; kimTab = "convos"; kimStack = []; renderKim(); scrollView(); }
+/** 前提の値を変える(val が undefined なら不明に戻す) */
+function setKimKnown(name, val) {
+  if (!kimNow.known) return;  // 読み込み中
+  if (val === undefined) delete kimNow.known[name]; else kimNow.known[name] = val;
+  Object.assign(kimNow, { stale: true, open: null, flag: null });
+  loadKimConvo();
+}
+/** カウンターの入力欄の値(空・範囲の外は undefined) */
+function kimNumber(input) { const n = Number(input.value); return input.value.trim() !== "" && Number.isInteger(n) && Math.abs(n) <= kimData.limit ? n : undefined; }
+
+/* ----- 操作 ----- */
+const KIM_CLICKS = {  // data-* の名前 → 押したときの処理
+  kim: (d, b) => { if (b.classList.contains("kim-link")) pushKim(); openKim(d.kim); },  // 前・次と一覧からは積まない
+  kreturn: () => returnKim(),
+  kjump: d => jumpKimFlag(d.kjump),
+  ktab: d => openKimTab(d.ktab),
+  kfchar: d => { kimFlagView.char = d.kfchar; renderKimFlags(); },
+  kpack: d => { kimPack = d.kpack; kimChar = kimPackNow().chars[0].key; pref.set("wf-kim-char", kimChar); $("#kim-clear-err").textContent = ""; renderKim(); },
+  ksave: d => saveKimRecord(kimNow.data.patterns[+d.ksave]),
+  kchar: d => { kimChar = d.kchar; pref.set("wf-kim-char", kimChar); renderKim(); },
+  kflag: d => setKimKnown(d.kflag, d.val === "" ? undefined : d.val === "1"),
+  kask: d => setKimKnown(d.kask, d.val === "num" ? kimNumber($("#kim-ask-num")) ?? 0 : d.val === "1"),
+  kview: d => { kimNow.view = d.kview; if (d.kview === "step") loadKimConvo(); else renderKimBody(); },
+  kopen: d => { kimNow.open = kimNow.open === +d.kopen ? null : +d.kopen; renderKimPatterns(); },
+  kinfo: d => { const f = kimNow.flag; kimNow.flag = f && f.name === d.kinfo && f.num === +d.num ? null : { name: d.kinfo, num: +d.num }; renderKimPatterns(); },
+  kpick: d => { kimNow.picks.push(+d.kpick); loadKimConvo(); },
+};
+const KIM_BUTTONS = { "kim-back": closeKim, "kim-undo": () => { kimNow.picks.pop(); loadKimConvo(); }, "kim-reset": () => { kimNow.picks = []; loadKimConvo(); },
+  "kim-clear": clearKimPack, "kim-step-save": () => saveKimRecord(kimNow.step), "kim-edit-save": () => saveKimRecord(kimEdited()), "kim-keep": () => saveKimRecord(kimNow.data.record),
+  "kim-edit-open": () => { kimNow.edit = true; renderKimRecord(); }, "kim-edit-cancel": () => { kimNow.edit = false; renderKimRecord(); },
+  "kim-unrecord": () => { if (kimArming.press(kimNow.id)) postKimLog("unrecord", { id: kimNow.id }, $("#kim-err")); } };
+$("#view-kim").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b || b.disabled) return;
+  if (KIM_BUTTONS[b.id]) { KIM_BUTTONS[b.id](); return; }
+  const key = Object.keys(KIM_CLICKS).find(k => k in b.dataset);
+  if (key) KIM_CLICKS[key](b.dataset, b);
+});
+$("#view-kim").addEventListener("change", e => {
+  const el = e.target;
+  if (el.id === "kim-only") renderKimList();
+  else if (el.id === "kim-fkind") { kimFlagView.kind = el.value; renderKimFlags(); }
+  else if (el.id === "kim-full") { pref.setFlag("wf-kim-full", el.checked); if (kimNow.data) renderKimBody(); }
+  else if (el.id === "kim-fresh") { pref.setFlag("wf-kim-fresh", el.checked); Object.assign(kimNow, { stale: true, known: null, open: null, flag: null }); loadKimConvo(); }
+  else if (el.id === "kim-merge") { pref.setFlag("wf-kim-split", !el.checked); Object.assign(kimNow, { open: null, flag: null }); renderKimPatterns(); }
+  else if (el.dataset.kcount) setKimKnown(el.dataset.kcount, kimNumber(el));
+});
+$("#kim-fq").addEventListener("input", debounce(() => { kimFlagView.q = $("#kim-fq").value; renderKimFlags(); }));
+// フラグの行を開いたときだけ中身を作る(数百行あるため)
+$("#kim-fout").addEventListener("toggle", e => {
+  const box = e.target.closest("details.kim-frow"), row = box && kimFlags.find(r => r.name === box.dataset.name);
+  if (!row) return;
+  if (box.open) { kimFlagView.open.add(row.name); $(".kim-fbody", box).innerHTML = kimFlagBody(row); } else kimFlagView.open.delete(row.name);
+}, true);
+// 好感度のまとまりの開け閉めを覚える(toggle は泡立たないので捕捉で受ける)
+$("#kim-body").addEventListener("toggle", e => { const box = e.target.closest("details.kim-group"); if (box && kimNow) kimNow.shut[box.dataset.chem] = !box.open; }, true);
+$("#kim-full").checked = pref.flag("wf-kim-full");
+/** 一覧を受け取る。見せてよいキャラは変わりうるので、選んでいたキャラが無ければ先頭にする */
+function setKimData(data) {
+  kimData = data;
+  kimMap = new Map(data.packs.flatMap(p => p.chars.flatMap(c => c.convos.map(v => [v.id, { ...v, char: c.key, pack: p.key }]))));
+  const want = kimChar || pref.get("wf-kim-char", ""), has = p => p.chars.some(c => c.key === want);
+  const pack = data.packs.find(p => p.key === kimPack && has(p)) || data.packs.find(has) || data.packs[0], keys = data.packs.flatMap(p => p.chars.map(c => c.key));
+  kimPack = pack ? pack.key : ""; kimChar = !pack ? "" : has(pack) ? want : pack.chars[0].key;
+  if (kimNow && !kimFind(kimNow.id)) kimNow = null;
+  kimStack = kimStack.filter(s => !s.now || kimFind(s.now.id));
+  if (!keys.includes(kimFlagView.char)) kimFlagView.char = "";
+  kimFlags = null;
+  renderKim();
+}
+loaders.kim = async () => {
+  applyViewText("kim");
+  await loadInto($("#kim-ranks"), () => api("/api/kim"), setKimData, [$("#kim-chars")]);
+  if (kimData?.ready && !kimNow && kimTab === "flags") await loadKimFlags();  // クエストのチェックで変わるので毎回読む
+};
+relabel.kim = () => { applyViewText("kim"); $("#kim-err").textContent = ""; renderKim(); };
+dataResets.kim = () => { kimData = null; kimMap = new Map(); kimNow = null; kimFlags = null; kimStack = []; $("#kim-list").hidden = false; $("#kim-convo").hidden = true; };
+<!-- PART:style -->
+<style>
+.kim-opt { margin: 4px 0 12px; }
+.kim-cards { align-items: start; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); }
+.kim-go { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 2px 12px; align-items: baseline; width: 100%; padding: 9px 14px; text-align: left; cursor: pointer; background: none; border: 0; border-top: 1px solid var(--line); }
+.kim-go:first-of-type { border-top: 0; }
+.kim-go:hover, .kim-go:focus-visible { background: var(--panel-2); }
+.kim-go b { overflow-wrap: anywhere; }
+.kim-go small { grid-column: 1 / -1; color: var(--mute); }
+.kim-max { color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
+.kim-zero { color: var(--mute); font-size: 12px; }
+.kim-pat-n { min-width: 5em; text-align: right; color: var(--mute); }
+/* 見出し: 1行目 = 戻る・一覧・会話名 / 2行目 = 前・次 / 3行目 = 好感度とパターンの数(2026-12-23 利用者の指定) */
+.kim-title, .kim-move { display: flex; gap: 8px 12px; align-items: center; margin: 0 0 8px; }
+.kim-title .btn { flex: none; }
+.kim-title h2 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.kim-box { margin: 0 0 14px; }
+.kim-box > .note { margin: 0; padding: 10px 14px; }
+.kim-pre { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 8px 14px; border-top: 1px solid var(--line); }
+.kim-pre:first-of-type { border-top: 0; }
+.kim-pre .seg { margin: 0; }
+.kim-pre-name { flex: 1 1 220px; overflow-wrap: anywhere; }
+.kim-num input { width: 6em; }
+.kim-from { flex-basis: 100%; font-size: 12px; color: var(--mute); }
+.kim-link { margin-right: 10px; padding: 2px 0; background: none; border: 0; color: var(--accent); cursor: pointer; text-align: left; text-decoration: underline dotted; text-underline-offset: 3px; }
+.kim-flist { border: 1px solid var(--line); background: var(--bg); }
+.kim-frow { margin: 0; padding: 0; border: 0; border-top: 1px solid var(--line); }
+.kim-frow:first-child { border-top: 0; }
+.kim-frow > summary { margin: 0; padding: 8px 14px; cursor: pointer; overflow-wrap: anywhere; }
+.kim-frow > summary:hover { background: var(--panel-2); }
+.kim-frow > summary small { margin-left: 10px; color: var(--mute); }
+.kim-fbody { padding: 0 14px 10px 28px; }
+.kim-fbody dl.kv { margin: 6px 0; }
+.kim-fbody .note { margin: 6px 0 0; }
+.kim-done { color: var(--accent); font-weight: 700; }
+.kim-rec { padding: 10px 14px; }
+.kim-rec p { margin: 0 0 8px; }
+.kim-warn { color: var(--danger); }
+.kim-edits { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 6px 18px; }
+.kim-edit { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.kim-edit > span { min-width: 0; overflow-wrap: anywhere; }
+.kim-edit input { width: 6em; }
+.kim-clear { margin-top: 18px; justify-content: flex-end; }
+.kim-nowval { margin-left: 10px; font-size: 12px; font-weight: 400; color: var(--accent); }
+span.kim-flag { cursor: default; }
+.kim-group { margin: 10px 0; padding: 0; border: 1px solid var(--line); background: var(--bg); }
+.kim-group > summary { margin: 0; padding: 9px 14px; cursor: pointer; font-weight: 700; background: var(--panel-2); }
+.kim-group > summary span { margin-left: 8px; font-weight: 400; color: var(--mute); }
+.kim-group.best > summary { color: var(--accent); border-left: 3px solid var(--accent); }
+.kim-pat { padding: 9px 14px; border-top: 1px solid var(--line); }
+.kim-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.kim-gap { flex: 1; }
+.kim-flag { padding: 2px 8px; font-size: 12.5px; text-align: left; overflow-wrap: anywhere; cursor: pointer; background: none; border: 1px solid var(--accent); color: var(--accent); }
+.kim-flag.off { border-color: var(--danger); color: var(--danger); }
+.kim-flag.weak { border-color: var(--line); color: var(--mute); }
+.kim-flag[aria-expanded="true"] { background: var(--accent-bg); }
+.kim-needs { margin-top: 4px; font-size: 12px; color: var(--mute); overflow-wrap: anywhere; }
+.kim-info { margin-top: 8px; padding: 8px 10px; font-size: 13px; border-left: 2px solid var(--accent); background: var(--panel); }
+.kim-chat { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding: 10px; background: var(--panel); border: 1px solid var(--line); }
+.kim-chat > div { max-width: 86%; padding: 6px 10px; overflow-wrap: anywhere; white-space: pre-line; }
+.kim-chat > .kim-say { align-self: flex-start; background: var(--panel-2); }
+.kim-say small { display: block; color: var(--mute); }
+.kim-chat > .kim-mine { align-self: flex-end; background: var(--primary-bg); color: var(--on-primary); font-weight: 700; }
+.kim-chat > .kim-ev { align-self: center; padding: 0 8px; font-size: 12px; text-align: center; color: var(--accent); }
+.kim-chat > .kim-hid { align-self: flex-start; font-size: 12px; color: var(--mute); border: 1px dashed var(--line); }
+.kim-opts { display: grid; gap: 6px; margin-top: 10px; }
+.kim-pick { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; text-align: left; cursor: pointer; background: var(--bg); border: 1px solid var(--line); }
+.kim-pick:hover, .kim-pick.best { border-color: var(--accent); }
+.kim-pick span:last-child { flex: none; color: var(--mute); }
+.kim-pick.best span:last-child { color: var(--accent); font-weight: 700; }
+@media (max-width: 760px) { .kim-flag, .kim-link { min-height: 32px; } .kim-pat .btn { padding: 5px 12px; } }
+</style>

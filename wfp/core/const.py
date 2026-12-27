@@ -1126,6 +1126,59 @@ TODO_MAX = 200
 TODO_ID_BYTES = 6
 
 
+# KIM の会話(オプション。データ更新で取るようにしたときだけ。2026-12-23)。取得元は Sainan/warframe-kim-dialogues
+# (ゲームのデータから作った非公式のもの。ライセンスの表記が無いので同梱しない)。コミットを固定して取る。上げるときは差分を見てから
+# KIM_COMMIT と KIM_GAME_VERSION(そのコミットのゲームの版)を一緒に変え、tests/test_kim の実データの確認(WFPORTAL_KIM_SRC)を回す
+KIM_COMMIT = "fc6affb35380324297b29eb75e06619f767078da"
+KIM_GAME_VERSION = "43.0.0"
+KIM_GITHUB = "https://raw.githubusercontent.com/Sainan/warframe-kim-dialogues/" + KIM_COMMIT
+KIM_LANGS = ("ja", "en")
+# キャラのキー -> 取得元のファイル名の頭(<頭>Dialogue_rom.dialogue.json)。Amir だけ中の名前が Jabir。並びは画面の順。
+# Minerva・Velimir の単独のファイルは入口の1会話だけの控え(MinervaVelemir と同じ会話)なので使わない
+KIM_CHARS = {
+    "Arthur": "Arthur", "Eleanor": "Eleanor", "Lettie": "Lettie", "Amir": "Jabir", "Aoi": "Aoi", "Quincy": "Quincy", "Hex": "Hex",
+    "Flare": "Flare", "Kaya": "Kaya", "MinervaVelimir": "MinervaVelemir",
+    "Marie": "Marie", "Lyon": "Lyon", "Roathe": "Roathe", "Loid": "Loid",
+}
+KIM_DIR = "kim"                # データ置き場のフォルダ(<キャラ>.json と KIM_INDEX_FILE)
+KIM_INDEX_FILE = "index.json"
+KIM_FORMAT = 2                 # 保存する形の版。取り出し方を変えたら上げる(同じコミットでも取り直す)
+KIM_STATE_MAX = 60000          # 1会話の道をたどる状態の上限(超えたら打ち切って capped)
+KIM_PATTERN_MAX = 400          # 1会話で並べるパターンの上限(超えたら打ち切って capped)
+KIM_COUNTER_RANGE = 40         # カウンターの値をたどる範囲(40 まで。端は「それ以上・以下」)
+KIM_SIGNED_COUNTERS = ("Family", "Thermostat")  # 0 より下がるカウンター。ほかは増えるだけなので 0 以上とみなす
+KIM_KNOWN_MAX = 200            # 画面から受け取る「分かっている値」の数の上限
+KIM_PICK_MAX = 300             # 1手ずつたどる表示で受け取る選択の数の上限
+
+# 終わらせるまで見せないもの(ネタバレ対策。2026-12-23 利用者の指定)。クエスト一覧で完了にしたクエスト(内部パス)で決める
+QUEST_HEX = "/Lotus/Types/Keys/1999Quest/1999QuestKeyChain"                # ヘックス
+QUEST_HEX_FINALE = "/Lotus/Types/Keys/1999Quest/1999QuestGoodEndKeyChain"  # ヘックスフィナーレ
+QUEST_OLD_PEACE = "/Lotus/Types/Keys/TauPrequel/TauPrequelQuestKeyChain"   # 古の同盟
+# ページの id -> 要るクエスト。完了していなければメニュー・トップ・ページ説明に出さない(web/menu.html の pageVisible)
+PAGE_QUESTS = {"kim": QUEST_HEX}
+# KIM のチャットの区分(画面のタブ・会話クリアの単位。ゲームの区分と同じ名前。2026-12-23 利用者の指定) -> 要るクエスト(None はページが出れば見せる)
+KIM_PACKS = {"Hex": None, "Roundtable": QUEST_HEX_FINALE, "Triad": QUEST_OLD_PEACE}
+# キャラのキー・会話の id -> 区分(表に無いものは Hex)。Loid は悪魔の大三角に入れる(利用者の指定)
+KIM_CHAR_PACKS = {
+    "Flare": "Roundtable", "Kaya": "Roundtable", "MinervaVelimir": "Roundtable",
+    "Marie": "Triad", "Lyon": "Triad", "Roathe": "Triad", "Loid": "Triad",
+}
+KIM_CONVO_PACKS = {"HexFlareConvo1": "Roundtable", "HexKayaConvo1": "Roundtable", "HexMinVelConvo1": "Roundtable"}
+# フラグの名前に出るキャラの呼び方(キーと違うものだけ)。まだ見せないキャラの名前が入ったフラグは伏せる
+KIM_NAME_WORDS = {"MinervaVelimir": ("Minerva", "Velimir", "MinVel")}
+# 会話の本文の絵文字の記号 <RETRO_EMOJI_名前> → 画面に出す絵文字(2026-12-23 利用者の了承)。ゲームの画像は使わず、名前から近いものを選んだ。
+# 画面(web/pages/kim.html の kimText)に差し込む(PAGE_CONSTS)。表に無い名前は画面が「[絵文字]」と出す。
+# JSON にしたときと同じ形になるように、1組は配列で書く
+KIM_EMOJI = (
+    ["HEART", "❤️"], ["TINYSMILE", "🙂"], ["FLOWERS", "💐"], ["WINK", "😉"], ["GIVELOVE", "🫶"], ["TWOHUGS", "🫂"], ["PUMPEDUP", "💪"],
+    ["OHNO", "😰"], ["HORRIFIED", "😱"], ["STARE", "😐"], ["HAPPY1", "😊"], ["HAPPY2", "😄"], ["GLARE", "😠"], ["WUT", "🤨"], ["WHOA", "😮"],
+    ["CAT", "🐱"], ["AOICAT", "😺"], ["SMITTEN", "😍"], ["KNIFE", "🔪"], ["AWHUG", "🤗"], ["ANNOYED1", "😒"], ["ANNOYED2", "😤"], ["YUM", "😋"],
+    ["THUMBSUP", "👍"], ["SUNGLASSES", "😎"], ["PASSGLASSES", "🕶️"], ["MUSIC1", "🎵"], ["MUSIC2", "🎶"], ["HAPPYHAND", "👋"], ["SWEAT", "😅"],
+    ["SHRUG", "🤷"], ["JOY", "😂"], ["CHEEKY", "😜"], ["SNEAKY", "😏"], ["HAPPYARMSUP", "🙌"], ["COOLARMSUP", "🤘"], ["FOOD", "🍔"],
+    ["DOG", "🐶"], ["COW", "🐮"], ["SLEEPING", "😴"], ["CUORE", "❤️"],
+)
+
+
 # 画面の版(PC 版・タブレット版)と、版ごとに出す機能(2026-11-29)。機能 → それを出す版。ここに無い機能・版の画面は組み立てない
 # (wfp/api/pages.py の ui_html・builder_html の edition)。画面は i18n.html の hasFeature で見て、マークアップの data-feature を隠す・
 # ページごとは web/menu.html の PAGE_FEATURES。出さない機能の API は、その版の経路にも入れない(tests/test_tablet_app の FeatureRoutesTest)

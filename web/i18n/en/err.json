@@ -156,5 +156,14 @@
   "err.appupd.no_restart": "The tool was not started from start_wfportal.bat, so it cannot restart automatically. Please close the tool and start it again.",
   "err.userdata.format": "This is not a user data file (choose a file you exported).",
   "err.userdata.version": "This file's format version ({v}) is not supported.",
-  "err.userdata.empty": "The file has no kinds that can be imported."
+  "err.userdata.empty": "The file has no kinds that can be imported.",
+  "err.kim.char": "KIM character not found: {char}",
+  "err.kim.shape": "Unexpected KIM conversation data: {what}",
+  "err.kim.convo": "KIM conversation not found",
+  "err.kim.nodata": "No KIM conversations yet. Turn on \"Also fetch KIM conversations\" in Data update and fetch",
+  "err.kim.known": "Invalid flag values",
+  "err.kim.picks": "Invalid list of choices",
+  "err.update.kim": "The KIM option must be true or false",
+  "err.kim.record": "The record does not fit this conversation",
+  "err.kim.pack": "Chat group not found"
 }

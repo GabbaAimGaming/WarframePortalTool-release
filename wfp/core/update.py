@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
-from wfp.core import arbitration, arcstats, invasion, modstats, offers, recipes, riven, simdata, worldstate
+from wfp.core import arbitration, arcstats, invasion, kimdata, modstats, offers, recipes, riven, simdata, worldstate
 from wfp.core.common import export_lang
 from wfp.core.errors import TextFailure, error_text
 from wfp.core.i18n import name_txt, txt
@@ -19,7 +19,7 @@ from wfp.core.log import say
 from wfp.core.loader import load_resurgence
 from wfp.core.names import item_paths_from_exports
 from wfp.core.const import DROPS_URLS, WFCD_BASES, WFCD_EXTRA
-from wfp.fetch import exports, logos, net
+from wfp.fetch import exports, kim, logos, net
 from wfp.store import gamedata, userdata, userdb
 
 _config = {"logos": True}  # 版ごとの設定(configure で決める。既定は PC 版)
@@ -117,17 +117,57 @@ def offers_plus(d: Path) -> bool:
         return False
 
 
+def kim_on(d: Path) -> bool:
+    """データ更新で KIM の会話も取るか(利用者データ kim_prefs に覚えた値。読めなければ取らない)"""
+    try:
+        return userdata.load_kim_prefs(d)["fetch"]
+    except (userdb.UserDbError, sqlite3.Error):
+        return False
+
+
+def _remember(d: Path, kind: str, key: str, value: bool, failed: str) -> None:
+    """オプションの設定を利用者データに覚える。覚えられなくてもログを出して続ける"""
+    try:
+        with userdata.editing(d, kind) as prefs:
+            prefs[key] = value
+    except (userdb.UserDbError, sqlite3.Error) as e:
+        say(txt(failed, e=error_text(e)), 1)
+
+
 def resolve_plus(d: Path, plus: bool | None) -> bool:
     """Export Plus も取るかを決める。plus が None(指定なし)なら覚えた値、指定があればそれを覚えて使う。
     覚えた値に従うので、CLI の update や別のブラウザからのデータ更新で、前に取った分を黙って消さない。覚えられなくても指定どおりに続ける"""
     if plus is None:
         return offers_plus(d)
-    try:
-        with userdata.editing(d, "offer_prefs") as prefs:
-            prefs["plus"] = plus
-    except (userdb.UserDbError, sqlite3.Error) as e:
-        say(txt("log.offers.pref_failed", e=error_text(e)), 1)
+    _remember(d, "offer_prefs", "plus", plus, "log.offers.pref_failed")
     return plus
+
+
+def resolve_kim(d: Path, want: bool | None) -> bool:
+    """KIM の会話も取るかを決める(resolve_plus と同じ決め方)"""
+    if want is None:
+        return kim_on(d)
+    _remember(d, "kim_prefs", "fetch", want, "log.kim.pref_failed")
+    return want
+
+
+def update_kim(d: Path, want: bool, updated: str) -> None:
+    """KIM の会話(オプション。非公式)。want なら取って kim/ に書く(失敗したら前回分のまま)。取得元のコミットは固定なので、
+    同じものが手元にそろっていれば取りに行かない。want でなければ kim/ のファイルを消す"""
+    if not want:
+        if gamedata.remove_kim(d):
+            say(txt("log.kim.removed"))
+        return
+    if kimdata.is_current(gamedata.read_kim_index(d), lambda char: gamedata.read_kim_char(d, char)):
+        say(txt("log.kim.current"))
+        return
+    say(txt("log.kim.fetching"))
+    try:
+        index, chars = kimdata.build(kim.fetch_kim(), updated)
+        gamedata.save_kim(d, index, chars)
+        say(txt("log.kim.done", n=str(len(index["convos"])), f=str(len(index["flags"]))))
+    except Exception as e:  # noqa: BLE001
+        say(txt("log.kim.failed", e=error_text(e)), 1)
 
 
 def update_offers(d: Path, plus: bool, updated: str) -> None:
@@ -183,12 +223,12 @@ def update_lang_names(d: Path, targets: list[str], en_docs: list[dict], first_sr
             say(txt("log.lang.failed", lang=lang, e=error_text(e)), 1)
 
 
-def update_all(d: Path, langs: tuple[str, ...] = (), plus: bool | None = None) -> None:
+def update_all(d: Path, langs: tuple[str, ...] = (), plus: bool | None = None, want_kim: bool | None = None) -> None:
     """公式データをまとめて取得・更新する(CLI の update / 画面の「データ更新」)。
 
     langs は名前辞書を日英のほかに取りたい言語(画面で選んでいる言語のコード。lang_targets で絞る)。
     plus は Export Plus からシンジケート・クエスト報酬・商人も取るか(オプション。update_offers。取らなければ前回分を消す)。
-    None なら前に覚えた値、True / False ならそれを覚えて使う(resolve_plus)。
+    None なら前に覚えた値、True / False ならそれを覚えて使う(resolve_plus)。want_kim は KIM の会話も取るか(update_kim。決め方は plus と同じ)。
     進み具合は say で出す(CLI は日本語で標準出力に、画面は collect_log で集めて表示中の言語にする)。各段階は失敗しても前回分で続行し、
     ドロップ表か名前辞書が取れなかったときだけ UpdateFailed で止める。
     """
@@ -243,6 +283,7 @@ def update_all(d: Path, langs: tuple[str, ...] = (), plus: bool | None = None) -
             say(txt(failed, e=error_text(e)), 1)
 
     update_offers(d, resolve_plus(d, plus), names["updated"])
+    update_kim(d, resolve_kim(d, want_kim), names["updated"])
 
     if _config["logos"] and not logos.find_logos_dir(d):  # 初回(ロゴ素材が未取得)のときだけ取得する。タブレット版は取らない(configure)
         logos.fetch_logos(d)

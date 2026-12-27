@@ -33,8 +33,8 @@ from wfp.core.const import (USERDATA_EXPORT_SKIP, USERDATA_FORMAT, USERDATA_FORM
 USER_KINDS = {
     "mods_owned": "ids", "mods_confirmed": "ids", "mastered": "ids", "quests_done": "ids", "invasion_parts": "ids", "baro_owned": "ids",
     "arcanes_owned": "ranks",
-    "builds": "items", "todo": "items",
-    "cycles": "doc", "duviri_adjust": "doc", "baro_seen": "doc", "ocr_prefs": "doc", "offer_vendors": "doc", "offer_prefs": "doc",
+    "builds": "items", "todo": "items", "kim_log": "items",
+    "cycles": "doc", "duviri_adjust": "doc", "baro_seen": "doc", "ocr_prefs": "doc", "offer_vendors": "doc", "offer_prefs": "doc", "kim_prefs": "doc",
 }
 # 取り込む・書き出すときの JSON の型(前のファイルの形)
 _SHAPE_TYPES = {"ids": list, "ranks": dict, "items": list, "doc": dict}

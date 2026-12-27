@@ -1,5 +1,5 @@
 {
-  "version": "2.37",
+  "version": "2.38",
   "edition": "lite",
   "files": {
     "INSTALL_PYTHON.md": {
@@ -13,8 +13,8 @@
       "src": "LICENSE"
     },
     "README.md": {
-      "sha256": "ce5e83e8522468d31d7b076e323772111a054f652ba88e7ee46fcfa9c3af6926",
-      "size": 75083,
+      "sha256": "2abb2173fab85ec3ae3c9900dc0b8cd3c40526cb5fcac4109e9c7f6cfc2aea42",
+      "size": 76486,
       "src": "build/lite/README.md"
     },
     "data/archon/shards.json": {
@@ -278,8 +278,8 @@
       "src": "uninstall.bat"
     },
     "web/ctrl.html": {
-      "sha256": "74a0a610aee521ec15ca9b69006bca4e2b4a0171e6dda2df3034b0616daece36",
-      "size": 15005,
+      "sha256": "696ae8f3d8a63c6bffc25d5bbe38acc336e3ae24214fde909d5d10a94a51b196",
+      "size": 15121,
       "src": "web/ctrl.html"
     },
     "web/i18n.html": {
@@ -378,8 +378,8 @@
       "src": "web/i18n/en/enemy.json"
     },
     "web/i18n/en/err.json": {
-      "sha256": "4e8fa65d6b0e4eaa795390853f67d7a282f1cf18c9783eb06c1e3ff5100850d5",
-      "size": 10626,
+      "sha256": "ec9a2d1c9756d0e163c81c8b03c812bb9961712b0f062f8355cad869c5b89250",
+      "size": 11161,
       "src": "web/i18n/en/err.json"
     },
     "web/i18n/en/export.json": {
@@ -398,8 +398,8 @@
       "src": "web/i18n/en/group.json"
     },
     "web/i18n/en/guide.json": {
-      "sha256": "be90e08d9dd2c21bda08d7c23c49b7af221ccdf1f8341754d1e71a84c63d5e3e",
-      "size": 5801,
+      "sha256": "99d8d3e45c34cb58963c7362688db55cba7412af287cce3fe5c1e19d8eaf9b08",
+      "size": 6321,
       "src": "web/i18n/en/guide.json"
     },
     "web/i18n/en/home.json": {
@@ -422,6 +422,11 @@
       "size": 602,
       "src": "web/i18n/en/item.json"
     },
+    "web/i18n/en/kim.json": {
+      "sha256": "84ebef777595ea5dbf29caf96f1755f22a73cc3dc000a097bb44f4f53061b8d3",
+      "size": 5647,
+      "src": "web/i18n/en/kim.json"
+    },
     "web/i18n/en/lang.json": {
       "sha256": "2a1f72f87f187330bb4a2959de793f670ff90c0a978f42d7cfe1ed6cf77f1b5c",
       "size": 114,
@@ -438,8 +443,8 @@
       "src": "web/i18n/en/list.json"
     },
     "web/i18n/en/log.json": {
-      "sha256": "7fec50e6bd77d1ac2fbd279eaf3cdb9e1c17b921b1210ffcdfebea239a4a0d2b",
-      "size": 4924,
+      "sha256": "77a937ed1ce8ebaaa1f276315b3b1327e9ca1705393b4a6ce3b829527b641b3f",
+      "size": 5457,
       "src": "web/i18n/en/log.json"
     },
     "web/i18n/en/mastery.json": {
@@ -488,8 +493,8 @@
       "src": "web/i18n/en/ocr.json"
     },
     "web/i18n/en/page.json": {
-      "sha256": "0f62ce34f6d0ec304e9cd58d3218e735370b4b11ff340af3a8069bbb12ccd68f",
-      "size": 1955,
+      "sha256": "934c3ade36b756afa3607ae1f4392f4a2ff925e04fd28682e011ffad0c9665f6",
+      "size": 2034,
       "src": "web/i18n/en/page.json"
     },
     "web/i18n/en/part.json": {
@@ -593,13 +598,13 @@
       "src": "web/i18n/en/trash.json"
     },
     "web/i18n/en/upd.json": {
-      "sha256": "c94c69990c29a401ece55758b05bc61178932e4d46745ad62f5ff91cce9c9706",
-      "size": 2903,
+      "sha256": "5e11834110a5fb12fc30bba9029e5ad22a16ee8782edc702165380d71c2e333c",
+      "size": 3275,
       "src": "web/i18n/en/upd.json"
     },
     "web/i18n/en/userdata.json": {
-      "sha256": "fd8d6835bb10555a4a8458cc2e154216a796d310bad7d4dd76e673693224c9bb",
-      "size": 1502,
+      "sha256": "da891fc6f5e6bb6c1b3f8b1716f58eeac2de5f12ea360711775df022a3d419bd",
+      "size": 1616,
       "src": "web/i18n/en/userdata.json"
     },
     "web/i18n/en/vendor.json": {
@@ -703,8 +708,8 @@
       "src": "web/i18n/ja/enemy.json"
     },
     "web/i18n/ja/err.json": {
-      "sha256": "02f3a6cfb06526c03e453d39ed1b8a90960b60839227d8a499dd976b203b3987",
-      "size": 13628,
+      "sha256": "1caa2ffdd1a7537f9d403a48943cdcca290c3a300b19391ea49e762faf4e1b4b",
+      "size": 14348,
       "src": "web/i18n/ja/err.json"
     },
     "web/i18n/ja/export.json": {
@@ -723,8 +728,8 @@
       "src": "web/i18n/ja/group.json"
     },
     "web/i18n/ja/guide.json": {
-      "sha256": "64b2423cf993df6a07e8f857b4854920d087470a69c20b882f542e3a3ff36da8",
-      "size": 7712,
+      "sha256": "8c4f49f12459dd31530eb3a78638ec7f6f0406d6561e5068c633b3140efaafe4",
+      "size": 8363,
       "src": "web/i18n/ja/guide.json"
     },
     "web/i18n/ja/home.json": {
@@ -747,6 +752,11 @@
       "size": 824,
       "src": "web/i18n/ja/item.json"
     },
+    "web/i18n/ja/kim.json": {
+      "sha256": "970ecb4de998cf90305cf3615eb81912bd84ab84073dba02956abe36ded6d15d",
+      "size": 6546,
+      "src": "web/i18n/ja/kim.json"
+    },
     "web/i18n/ja/lang.json": {
       "sha256": "31affc64510dfd206db3257c20b17250fb31c76e5dbe57eda4c3a332783b284f",
       "size": 118,
@@ -763,8 +773,8 @@
       "src": "web/i18n/ja/list.json"
     },
     "web/i18n/ja/log.json": {
-      "sha256": "d513f333345b9db6ae4738c4bcbdf6af63b1e3e14ccc0a67ffdce5b7bd47b579",
-      "size": 5899,
+      "sha256": "f99b60117bbea789aeef9c36edacc2e0789052e59aad89fe22e3c475ea7527c3",
+      "size": 6511,
       "src": "web/i18n/ja/log.json"
     },
     "web/i18n/ja/mastery.json": {
@@ -813,8 +823,8 @@
       "src": "web/i18n/ja/ocr.json"
     },
     "web/i18n/ja/page.json": {
-      "sha256": "18a598444b59824ed5e589ed69544ea3122637a33efc5e7b76d5892ec0fbdde8",
-      "size": 2307,
+      "sha256": "dcf3035b0927797a3a393f332a2623fcf81043adb6efab06116e5dd4df07dc0a",
+      "size": 2414,
       "src": "web/i18n/ja/page.json"
     },
     "web/i18n/ja/part.json": {
@@ -918,13 +928,13 @@
       "src": "web/i18n/ja/trash.json"
     },
     "web/i18n/ja/upd.json": {
-      "sha256": "824fb6c524307c64f9278f261aabacdc515a07f1dec81cee92373e253a3eff49",
-      "size": 3431,
+      "sha256": "1ec3d0293f53a5c44865bcd0fa8fa1ec55dbcdd91d56f03f8c06ac60b1bc7dff",
+      "size": 3859,
       "src": "web/i18n/ja/upd.json"
     },
     "web/i18n/ja/userdata.json": {
-      "sha256": "b6e9dcd975aee9dcc78a420c0658914d78d88d98e55a8225f2212d2b1aeb7d65",
-      "size": 1762,
+      "sha256": "b6b5c5ecf512d85ed5ed9c55914f47a9e1053867b91b9482c49d28388444ad40",
+      "size": 1871,
       "src": "web/i18n/ja/userdata.json"
     },
     "web/i18n/ja/vendor.json": {
@@ -938,8 +948,8 @@
       "src": "web/i18n/ja/vgroup.json"
     },
     "web/menu.html": {
-      "sha256": "bbd4701eb7492710aab93ae593fe8f743fcca3ee61525797910bbca48b7429a1",
-      "size": 12819,
+      "sha256": "cf61821cc0016062aec07708c65159a0a07eac1b7b082844830ed1d9dd69686b",
+      "size": 13914,
       "src": "web/menu.html"
     },
     "web/pages/arbitration.html": {
@@ -1007,6 +1017,11 @@
       "size": 6428,
       "src": "web/pages/item.html"
     },
+    "web/pages/kim.html": {
+      "sha256": "e7de7a5ac1268b7aa194d85ed58cb1107b8c6a6c3cc71c346d8abdde30820e25",
+      "size": 43245,
+      "src": "web/pages/kim.html"
+    },
     "web/pages/mastery.html": {
       "sha256": "239c1e7de4e5104aa2a428ca59ab35e3359cbfab87e455724faa0da13739948b",
       "size": 23130,
@@ -1033,8 +1048,8 @@
       "src": "web/pages/qa.html"
     },
     "web/pages/quests.html": {
-      "sha256": "063f791571a9b9d85662f8ca659db1abafc894a6a386414918a769369207e092",
-      "size": 9591,
+      "sha256": "58b843d16b4ca08573ad36ec610d6ed5aa42de4a903e5db7fd9e814e609e75a0",
+      "size": 9617,
       "src": "web/pages/quests.html"
     },
     "web/pages/recipe.html": {
@@ -1063,8 +1078,8 @@
       "src": "web/pages/todo.html"
     },
     "web/pages/update.html": {
-      "sha256": "29079025d5eb66dbfa5b50c7890fc749e5edae16ce1026867ee690f52442745f",
-      "size": 20844,
+      "sha256": "1adc2829e6f3e1b0297137d2ddc18d14fa57be9390d854576c5bbe937dc90f1f",
+      "size": 22093,
       "src": "web/pages/update.html"
     },
     "web/parts.html": {
@@ -1093,8 +1108,8 @@
       "src": "wfp/api/__init__.py"
     },
     "wfp/api/admin.py": {
-      "sha256": "4c8825644ea650ca912132c8c9b59b2bde264ccbaacd61f72c92e4b096e99fbd",
-      "size": 7959,
+      "sha256": "f906999bffd4546ca6904ffbba4a8bf2a2634aa607f07ddcd50785cd84aa075a",
+      "size": 9218,
       "src": "wfp/api/admin.py"
     },
     "wfp/api/app.py": {
@@ -1112,19 +1127,24 @@
       "size": 10848,
       "src": "wfp/api/info.py"
     },
+    "wfp/api/kim.py": {
+      "sha256": "b2fab2c9eda6bbc9bc991724e40bdeba9e7b36f6102075d1d54ab35783ebf663",
+      "size": 6888,
+      "src": "wfp/api/kim.py"
+    },
     "wfp/api/ocr.py": {
       "sha256": "67899b959256d74f9a90a3257f6525e6eb8cd33ae1ea9bf2d5fb5bb160d59c5a",
       "size": 6368,
       "src": "wfp/api/ocr.py"
     },
     "wfp/api/pages.py": {
-      "sha256": "c696e2eab22b184cd6b47b1f9fe5e91730e54437f0d121d8451f1d5972c00562",
-      "size": 12200,
+      "sha256": "9f3ad66604fd0e87a3df8373316280315d0155eb2e6b1ef114fad37274b57038",
+      "size": 12235,
       "src": "wfp/api/pages.py"
     },
     "wfp/api/personal.py": {
-      "sha256": "e07122855f86c3cbd7dcac6fdba48ac9c994217c5cd408302939641e2d19965f",
-      "size": 18293,
+      "sha256": "3fde9b17f1ee12848f1e2f700f9f9733ec526721db55b3ab91a7c491c7b58350",
+      "size": 18416,
       "src": "wfp/api/personal.py"
     },
     "wfp/api/qa.py": {
@@ -1133,8 +1153,8 @@
       "src": "wfp/api/qa.py"
     },
     "wfp/api/router.py": {
-      "sha256": "2c1409ca42b9ebc3d9ddb2447b9f2bb178ddba95625b0210611dfa062c34d577",
-      "size": 7362,
+      "sha256": "a51449023f4a0fcc8e3c1997541aca6cff7d9bb4d884798d27acc58a0dfaaf50",
+      "size": 7372,
       "src": "wfp/api/router.py"
     },
     "wfp/api/scan.py": {
@@ -1173,8 +1193,8 @@
       "src": "wfp/cli/__init__.py"
     },
     "wfp/cli/admin.py": {
-      "sha256": "271d5a89f3ae13719ad1a1ca1f5cc38f52e55abecfbb5330317045a4eee32c37",
-      "size": 2882,
+      "sha256": "ac5d3915f3705529dbec5c9f759cb5364a39c92eeadaddcef9869f9e61dfe70b",
+      "size": 3443,
       "src": "wfp/cli/admin.py"
     },
     "wfp/cli/common.py": {
@@ -1248,8 +1268,8 @@
       "src": "wfp/core/common.py"
     },
     "wfp/core/const.py": {
-      "sha256": "c97eed37f0f8b966d2d4c912c45b792c01b7cb98483a25a4bf8aa6ae1da66f4b",
-      "size": 71540,
+      "sha256": "30918050d5da66ee666e7f7978eef7a48790ae7a868dfdb8e5f39ca9ed237030",
+      "size": 76630,
       "src": "wfp/core/const.py"
     },
     "wfp/core/cycle.py": {
@@ -1291,6 +1311,26 @@
       "sha256": "601157d9057b288cdf3da3df7d0545075230e22640230bc8b67109a95e4a2ca3",
       "size": 10725,
       "src": "wfp/core/invasion.py"
+    },
+    "wfp/core/kimdata.py": {
+      "sha256": "a54cc2115e7e6c87fd14d82f8cf7a6fe573b18e46ca2aa7b35ad9b8a4ee460b3",
+      "size": 12607,
+      "src": "wfp/core/kimdata.py"
+    },
+    "wfp/core/kimlog.py": {
+      "sha256": "92f67e79f0f0a141a313728562aa023d3334e5672c6c0a902084c0a713b244e3",
+      "size": 5904,
+      "src": "wfp/core/kimlog.py"
+    },
+    "wfp/core/kimpage.py": {
+      "sha256": "4acc9b2d1870dc0109d9485faf318ffe7e64bd77dd117e2b12e437c4a8cef27e",
+      "size": 18273,
+      "src": "wfp/core/kimpage.py"
+    },
+    "wfp/core/kimroute.py": {
+      "sha256": "26965e9767c00d49e34f58126d361211428fb6d1ef6a17952fd480dec1b6a5e1",
+      "size": 17735,
+      "src": "wfp/core/kimroute.py"
     },
     "wfp/core/loader.py": {
       "sha256": "8a82cef19baef22174d95d108127f37235e68ff9f96d77a07326f3a5f65e9874",
@@ -1398,8 +1438,8 @@
       "src": "wfp/core/qatalk.py"
     },
     "wfp/core/quests.py": {
-      "sha256": "08985040f5d5cdca4d091d5b79a938ce5fa6b2d1bfabbff126053b7306da5fa4",
-      "size": 12248,
+      "sha256": "f0fdb2df2c47e923453f0043fb7da06d3e328b0543a5bc62e62ef7285e192728",
+      "size": 12483,
       "src": "wfp/core/quests.py"
     },
     "wfp/core/recipes.py": {
@@ -1443,8 +1483,8 @@
       "src": "wfp/core/todo.py"
     },
     "wfp/core/update.py": {
-      "sha256": "476047f21fa629b6de750270261d4e421b1ebe2bf1e836ebe775472b33706173",
-      "size": 12202,
+      "sha256": "3a26f0f79a4be21e12a53ae4aeb8d106dd13c0f49bbbbd4d258a2528a0005707",
+      "size": 14151,
       "src": "wfp/core/update.py"
     },
     "wfp/core/worldstate.py": {
@@ -1486,6 +1526,11 @@
       "sha256": "b40970589e619c9b25193e647ea807e17808588de8e8a96acbf268aa202a6c39",
       "size": 5990,
       "src": "wfp/fetch/exports.py"
+    },
+    "wfp/fetch/kim.py": {
+      "sha256": "16a726c954d3bd057e81efb09ecce5f037b37b9b87a21681fec3e221e4126870",
+      "size": 1159,
+      "src": "wfp/fetch/kim.py"
     },
     "wfp/fetch/logos.py": {
       "sha256": "f1805556c295527d88d3f681cae22c87500684d888c222aa8532b4cb5c6f5b8e",
@@ -1563,18 +1608,18 @@
       "src": "wfp/store/datadir.py"
     },
     "wfp/store/gamedata.py": {
-      "sha256": "d7399197ef13243d0a3d2599ab9b42b3568603d62277fbb00593927c352ecd99",
-      "size": 8960,
+      "sha256": "cc537a4f469ced9d911dcfe088183b079efe73e4d9c965ebb905ec46bb58224a",
+      "size": 10740,
       "src": "wfp/store/gamedata.py"
     },
     "wfp/store/userdata.py": {
-      "sha256": "c16ae95f3d3da771d2366fbc27ce9a6d75499e9dc169658bb049fa4212ba5b4f",
-      "size": 8342,
+      "sha256": "fba99112c53672a0dc36ed75a5cd546fc1b9455564f560600f70bcbc465aa0d0",
+      "size": 10082,
       "src": "wfp/store/userdata.py"
     },
     "wfp/store/userdb.py": {
-      "sha256": "02cfcecae4aee798894652bd55eb7f72eeaf5429cf06acf9553ca1a028fcb3bf",
-      "size": 21779,
+      "sha256": "3fa40224341779d570aa2761b039417661b7cfa25a4b555fc8153dde38a7ad0a",
+      "size": 21819,
       "src": "wfp/store/userdb.py"
     },
     "wfportal.py": {

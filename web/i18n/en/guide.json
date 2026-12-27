@@ -21,6 +21,7 @@
   "guide.qa": "Ask a question in a sentence (e.g. \"Rhino のアーマーは?\") to get frame/weapon stats, drop locations, the developer's builds and Helminth info from your local data. Answers are in Japanese only.",
   "guide.build": "Save and manage your builds. Mods and more can be read from a screenshot (uses Windows text recognition).",
   "guide.sim": "Calculate frame stats, weapon DPS and Riven ranges.",
+  "guide.kim": "For each KIM conversation, see how much Chemistry you can get, which flags it sets and which choices lead there. You can also step through one choice at a time with the best result still ahead. Record finished conversations to track current flags and Chemistry, which are filled in for later conversations. The other side's messages are hidden at first. Appears once the quest \"The Hex\" is ticked. Before using it, turn on \"Also fetch KIM conversations\" in Data update and fetch (unofficial data).",
   "guide.tips": "Shows your own notes (.md / .csv / .txt). Edit the files in the tips folder to change it.",
   "guide.update": "Fetch the official data (drop tables, Japanese names, Riven prices, etc.). Run it after game updates.",
   "guide.update.offline_badge": "When there is no connection, a [Now Offline] tag appears at the right end of the header. You can keep using the data you already have, but data updates and the latest World State (cycles, Baro, etc.) cannot be synced. Run them once you are back online."

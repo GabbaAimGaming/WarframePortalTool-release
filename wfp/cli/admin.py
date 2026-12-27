@@ -12,7 +12,8 @@ from wfp.store import datadir
 def cmd_update(args):
     d = datadir.data_dir(args.data_dir)
     try:
-        update.update_all(d, (args.lang,) if getattr(args, "lang", None) else (), plus=getattr(args, "plus", None))
+        update.update_all(d, (args.lang,) if getattr(args, "lang", None) else (), plus=getattr(args, "plus", None),
+                          want_kim=getattr(args, "kim", None))
     except update.UpdateFailed as e:
         sys.exit(str(e))
 
@@ -50,6 +51,11 @@ def add_update(sub) -> None:
                       help="非公式の Export Plus からシンジケート・クエスト報酬・商人の入手先も取る (覚えて次からも取る)")
     plus.add_argument("--no-plus", dest="plus", action="store_false",
                       help="Export Plus を取らない (前回取った分を消す。覚えて次からも取らない)。どちらも無ければ前回の設定のまま")
+    kim = s.add_mutually_exclusive_group()
+    kim.add_argument("--kim", dest="kim", action="store_true", default=None,
+                     help="非公式のデータから KIM の会話も取る (β版の機能で使う。覚えて次からも取る)")
+    kim.add_argument("--no-kim", dest="kim", action="store_false",
+                     help="KIM の会話を取らない (前回取った分を消す。覚えて次からも取らない)。どちらも無ければ前回の設定のまま")
     s.set_defaults(fn=cmd_update)
 
 

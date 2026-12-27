@@ -156,5 +156,14 @@
   "err.appupd.no_restart": "start_wfportal.bat から起動していないため、自動で再起動できません。ツールを閉じて起動し直してください。",
   "err.userdata.format": "利用者データのファイルではありません(書き出したファイルを選んでください)。",
   "err.userdata.version": "このファイルの形の版({v})には対応していません。",
-  "err.userdata.empty": "取り込める種類が入っていませんでした。"
+  "err.userdata.empty": "取り込める種類が入っていませんでした。",
+  "err.kim.char": "KIM のキャラが見つかりません: {char}",
+  "err.kim.shape": "KIM の会話のデータの形が違います: {what}",
+  "err.kim.convo": "KIM の会話が見つかりません",
+  "err.kim.nodata": "KIM の会話がまだありません。データ更新で「KIM の会話も取得する」をオンにして取得してください",
+  "err.kim.known": "フラグの値の形が違います",
+  "err.kim.picks": "選択の並びの形が違います",
+  "err.update.kim": "KIM の会話を取るかの指定は true か false にしてください",
+  "err.kim.record": "記録の内容がこの会話に合いません",
+  "err.kim.pack": "チャットの区分が見つかりません"
 }

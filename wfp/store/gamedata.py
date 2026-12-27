@@ -10,7 +10,7 @@ from pathlib import Path
 from wfp.core.errors import TextError, TextFailure
 from wfp.core.i18n import txt
 from wfp.core.const import (
-    ARBYS_FILE, ARCANE_STATS_FILE, BUILDER_FILE, DROPS_FILE, EXPORT_EXTRA_LANGS, ITEM_PATHS_FILE, LANG_NAMES_FILE, MOD_STATS_FILE, NAMES_FILE, OFFERS_FILE,
+    ARBYS_FILE, ARCANE_STATS_FILE, BUILDER_FILE, DROPS_FILE, EXPORT_EXTRA_LANGS, ITEM_PATHS_FILE, KIM_CHARS, KIM_DIR, KIM_INDEX_FILE, LANG_NAMES_FILE, MOD_STATS_FILE, NAMES_FILE, OFFERS_FILE,
     RECIPES_FILE, REGIONS_FILE, RIVENS_FILE, WFCD_DIR, WFCD_EXTRA, WORLDSTATE_FILE,
 )
 from wfp.store import datadir
@@ -222,3 +222,46 @@ def remove_offers(d: Path) -> bool:
 def offers_path(d: Path) -> Path:
     """offers.json の場所(API の読み直しの目印に更新日時を見る)"""
     return d / OFFERS_FILE
+
+
+def kim_index_path(d: Path) -> Path:
+    """KIM の会話の索引の場所(API の読み直しの目印に更新日時を見る)"""
+    return d / KIM_DIR / KIM_INDEX_FILE
+
+
+def _kim_char_path(d: Path, char: str) -> Path:
+    """KIM の1キャラ分のファイル。KIM_CHARS にあるキーだけ(ファイル名に任意の文字を入れない)"""
+    if char not in KIM_CHARS:
+        raise TextError(txt("err.kim.char", char=char))
+    return d / KIM_DIR / f"{char}.json"
+
+
+def read_kim_index(d: Path) -> dict | None:
+    """KIM の索引(キャラと会話の一覧・フラグがどこにかかっているか。オプション)。無い・読めなければ None"""
+    return _read_dict(kim_index_path(d))
+
+
+def read_kim_char(d: Path, char: str) -> dict | None:
+    """KIM の1キャラ分の会話。無い・読めなければ None"""
+    return _read_dict(_kim_char_path(d, char))
+
+
+def save_kim(d: Path, index: dict, chars: dict[str, dict]) -> None:
+    """KIM の会話を書く。索引を最初に消して最後に書くので、途中で落ちたら「無い」になり、新旧が混ざったまま使われない"""
+    (d / KIM_DIR).mkdir(exist_ok=True)
+    kim_index_path(d).unlink(missing_ok=True)
+    for char, doc in chars.items():
+        _write_json(_kim_char_path(d, char), doc)
+    _write_json(kim_index_path(d), index)
+
+
+def remove_kim(d: Path) -> bool:
+    """KIM の会話を消す(データ更新で取らないとき)。索引から消す。何か消したら True"""
+    found = False
+    for path in (kim_index_path(d), *(_kim_char_path(d, char) for char in KIM_CHARS)):
+        try:
+            path.unlink()
+            found = True
+        except FileNotFoundError:
+            pass
+    return found

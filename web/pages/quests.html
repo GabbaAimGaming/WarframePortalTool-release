@@ -69,7 +69,7 @@ function renderQuests() {
 }
 async function setQuests(ids, done) {
   $("#qs-err").textContent = "";
-  try { const res = await api("/api/quests", { method: "POST", body: { ids, done } }); quests.rows = res.rows; quests.summary = res.summary; }
+  try { const res = await api("/api/quests", { method: "POST", body: { ids, done } }); quests.rows = res.rows; quests.summary = res.summary; setQuestPages(res.pages); }
   catch (e) { $("#qs-err").textContent = e.message; }
   renderQuests();  // 断られたときもチェックの見た目を元に戻す
 }

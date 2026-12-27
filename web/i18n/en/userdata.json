@@ -23,5 +23,7 @@
   "userdata.kind.duviri_adjust": "Duviri Circuit manual adjustment",
   "userdata.kind.baro_seen": "Baro visit history",
   "userdata.kind.offer_vendors": "Vendors shown as sources",
-  "userdata.kind.offer_prefs": "Export Plus setting"
+  "userdata.kind.offer_prefs": "Export Plus setting",
+  "userdata.kind.kim_prefs": "KIM conversation setting",
+  "userdata.kind.kim_log": "Finished KIM conversations"
 }

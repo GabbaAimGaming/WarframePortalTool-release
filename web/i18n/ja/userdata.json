@@ -23,5 +23,7 @@
   "userdata.kind.duviri_adjust": "デュヴィリサーキットの手動調整",
   "userdata.kind.baro_seen": "バロの来訪の記録",
   "userdata.kind.offer_vendors": "入手先に出す商人",
-  "userdata.kind.offer_prefs": "Export Plus の設定"
+  "userdata.kind.offer_prefs": "Export Plus の設定",
+  "userdata.kind.kim_prefs": "KIM の会話の設定",
+  "userdata.kind.kim_log": "終えた KIM の会話"
 }
